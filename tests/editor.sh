@@ -2,7 +2,7 @@
 set -eu
 swiftc -parse-as-library tests/Editor.swift -o .build/editor
 swiftc native/{Capture,Shortcut,Insertion}.swift tests/InsertTest.swift -o .build/insert
-for mode in multi single select; do
+for mode in multi single select cancel move; do
  .build/editor "$mode" &
  pid=$!
  sleep 1

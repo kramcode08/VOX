@@ -1,5 +1,14 @@
 # VOX engineering log and test report
 
+## 0.1.7 · One paste on release
+
+This version supersedes the earlier progressive typing and line-feed-only clipboard behavior. Audio and draft text stay in memory. One local clipboard paste contains the full formatted utterance. The app tries to restore previous clipboard representations and skips restoration when a newer copy exists. Clipboard managers may still capture the text.
+
+- Confirmed no insertion before release, one insertion after it and no automatic Return. An offline WebKit composer received the count and ordered list in exactly one paste each, with no trailing blank lines. A native text editor retained focus, the surrounding words and the two expected phrases. Cancellation, selected text, a cursor move, a delayed edit and a rejected edit all passed. Additional tests covered multiple clipboard representations, newer copies and sensitive clipboard markers.
+- Measured from simulated release through edit verification with the packaged worker and Turbo. The synthetic count took 266 ms, the out-of-order list took 408 ms in isolation and 1565 ms with other tests running, and the public 11-second fixture took 653 ms. These are single runs on this Mac, without microphone or physical key latency. Actual ChatGPT and live Fn behavior remain hands-on checks.
+- A shorter encoder context for all durations produced repetition on the 22-second rolling fixture. Retaining full context above eight seconds restored the expected 44 words and four occurrences of “country”. The short path retries with full context on unusually dense or repeated output. Style, list, silence, noise, cancellation, key handler and bar checks passed.
+- Verified the extracted archive matched the signed application. ZIP SHA-256 `d6a19e6e25040182630d7386e7086e039fb06288192447fa839f5c84596badde`.
+
 ## 0.1.6 · Actual line feeds in ChatGPT
 
 - Replaced the special Unicode separator in the ChatGPT path with a targeted paste containing only a single line feed. The old separator passed a WebKit layout test but the user still saw inline output. The new tests inspect each paste payload and require actual newlines without substituting other separators. All other text is typed directly.

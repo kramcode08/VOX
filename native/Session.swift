@@ -30,8 +30,7 @@ final class Session {
       let worker = try Recognizer(
         model: prefs.selected.location, language: prefs.locale, hints: prefs.hints)
       let pipe = Stream(worker)
-      pipe.automaticLists = prefs.automaticLists ?? true
-      pipe.format = Writing(prefs).apply
+      pipe.format = Writing(prefs).compose
       stream = pipe
       pipe.insert = { [weak self] piece in self?.target?.add(piece) }
       pipe.preview = { [weak self] text in

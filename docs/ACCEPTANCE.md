@@ -12,13 +12,13 @@ These checks remain open. Use a disposable document and non-sensitive test phras
 
 ## Live dictation
 
-- [ ] In TextEdit, place the caret between two known words with no selection. Hold the shortcut and speak for 8–12 seconds. Confirm progressive typing during speech, correct spacing at your chosen position, unchanged surrounding text, widget focus behavior, and the final suffix on release.
+- [ ] In TextEdit, place the caret between two known words with no selection. Hold the shortcut and speak for 8–12 seconds. Confirm the editor stays unchanged while talking and through pauses. Verify one paste after release with the correct spacing, surrounding text, focus and clipboard restoration. Measure the delay.
 - [ ] Repeat with a short phrase, quiet speech, long pauses, room noise and several minutes of continuous speech. Check recognition around 12-second boundaries and release. Repeat rapidly without waiting, then with a pause for finalization.
 - [ ] In an empty unsent ChatGPT Mac draft, hold Fn, say “Hello, kaise ho?” and release. Wait for completion. Check one copy and no automatic submission. Repeat with “One call Sam, two send the file, three buy milk”. Check that 1, 2 and 3 begin separate lines without a spoken heading. Repeat with “There are three things” at the start. Repeat with “Three things, okay? First call Sam, third buy milk, second send the file.” Confirm the file comes second and the milk third after release. In a fresh empty draft say “one, two, three” in one hold. Check that the three digits appear on separate rows before sending anything. Confirm the original clipboard is intact. Discard the test drafts.
 - [ ] Run the same checks in a browser text area, WhatsApp draft, Telegram, Gmail draft, Google Docs, Notion, VS Code, Cursor, Discord and Slack. Record app version, field type, observed latency, missing or repeated words, and any refusal. Custom editors that expose no caret should fail explicitly.
 - [ ] Test English and Hinglish sentences with proper nouns, numbers, and technical terms. Verify no translation was requested. Check that both the preview and editor use Roman letters, including dictionary words and revised partials.
 - [ ] Try a non-empty selection, a secure field and a read-only control. No selected text should be overwritten. Switch windows or move the cursor during speech. Confirm no new input lands in the second location.
-- [ ] Press Escape mid-phrase and during finalization. Verify that committed text remains and no pending suffix appears. Check losing the input device, changing the default mic, interrupted Bluetooth, sleep, app termination, and restarting the worker.
+- [ ] Press Escape mid-phrase and during finalization. Verify that cancelling before the paste discards the draft. An edit already delivered remains in the editor. Check losing the input device, changing the default mic, interrupted Bluetooth, sleep, app termination, and restarting the worker.
 
 ## Privacy
 

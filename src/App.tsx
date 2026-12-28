@@ -175,10 +175,10 @@ export function App() {
                       icon={Check}
                       title={
                         p.behavior === "Hold"
-                          ? "Release to finish"
+                          ? "Release to paste"
                           : "Press again to finish"
                       }
-                      detail="VOX finishes the last phrase and stops listening."
+                      detail="VOX formats the whole draft and pastes it once at your cursor."
                     />
                   </div>
                 </>

@@ -143,8 +143,8 @@ export function Settings({
               </h2>
               <p>
                 {p.behavior === "Hold"
-                  ? "Release to finish."
-                  : "Press again to finish."}{" "}
+                  ? "Release to paste."
+                  : "Press again to paste."}{" "}
                 Use {p.cancel} to cancel.
               </p>
             </div>
@@ -280,7 +280,7 @@ export function Settings({
             </section>
             <p className="hint">
               Lists work in every style, including Raw. Use a multiline field.
-              Previously typed words are never rewritten.
+              VOX formats the whole draft before pasting it once.
             </p>
           </>
         );
@@ -297,15 +297,15 @@ export function Settings({
               recording files, transcript history, or analytics.
             </p>
             <p>
-              In ChatGPT, VOX briefly uses the clipboard for line breaks only.
-              Your words are typed directly. VOX keeps the previous clipboard
-              in memory and tries to restore it unless you copy something else.
+              VOX briefly places the finished text on your Mac’s clipboard for
+              one paste. It tries to restore the previous clipboard unless you
+              copy something else. Clipboard managers may keep a copy.
             </p>
             <p>
               Ending a session releases buffers and stops the decoder. This
               cannot guarantee forensic erasure from memory, system swap, or
-              diagnostics. Other apps may save inserted text. Cancelling leaves
-              words already typed.
+              diagnostics. Other apps may save inserted text. Cancel before
+              release to discard the draft.
             </p>
             <p>
               Keyboard monitoring checks shortcuts without keeping a keystroke
@@ -319,7 +319,7 @@ export function Settings({
             <section>
               <Row
                 icon={AudioLines}
-                title="VOX 0.1.6"
+                title="VOX 0.1.7"
                 detail="Apple Silicon · macOS 14 or later"
               />
               <Row
@@ -332,7 +332,7 @@ export function Settings({
             <p>
               Close this window to keep VOX in the menu bar. Place the caret in
               a supported editor with no selection, then use your shortcut.
-              Switch applications or press {p.cancel} to cancel. If VOX cannot
+              Release to paste once. Press {p.cancel} to discard your draft. If VOX cannot
               verify typing, try TextEdit.
             </p>
             <button onClick={setup}>Review setup</button>

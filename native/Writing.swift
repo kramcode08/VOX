@@ -2,11 +2,13 @@ import Foundation
 
 struct Writing {
   private let mode: String
+  private let automaticLists: Bool
   private var replacements = [(NSRegularExpression, String)]()
   private var terms = [String: String]()
   private var lookup: NSRegularExpression?
   init(_ prefs: Preferences) {
     mode = prefs.mode
+    automaticLists = prefs.automaticLists ?? true
     func rule(_ pattern: String, _ replacement: String) {
       if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
         replacements.append((regex, replacement))
@@ -19,6 +21,10 @@ struct Writing {
       rule(" {2,}", " ")
     }
     if mode == "Professional" {
+      rule(#"\bi\b"#, "I")
+      rule(
+        #"\bthere['’]s (?:actually )?(?=(?:two|three|four|five|six|seven|eight|nine|ten|[2-9]) (?:things|points|steps|tasks|items)\b)"#,
+        "There are ")
       rule(#"\bI['’]m\b"#, "I am")
       rule(#"\bI['’]ll\b"#, "I will")
       rule(#"\bcan['’]t\b"#, "cannot")
@@ -52,6 +58,26 @@ struct Writing {
         options: .caseInsensitive)
     }
   }
+  // Run the dictionary and style rules on the whole utterance so a phrase
+  // spanning two decoder windows can still be corrected.
+  func compose(_ input: String) -> String {
+    let sentence = apply(input)
+    guard automaticLists else { return sentence }
+    var lists = SpokenList()
+    let arranged = lists.consume(sentence, end: true)
+    guard mode == "Professional", arranged.contains("\n") else { return arranged }
+    return arranged.components(separatedBy: "\n").map { line -> String in
+      guard let dot = line.firstIndex(of: "."), Int(line[..<dot]) != nil,
+        line[dot...].hasPrefix(". ")
+      else { return line }
+      let start = line.index(dot, offsetBy: 2)
+      guard start < line.endIndex else { return line }
+      let body = line[start...]
+      var polished = String(line[..<start]) + body.prefix(1).uppercased() + body.dropFirst()
+      if polished.last?.isLetter == true { polished += "." }
+      return polished
+    }.joined(separator: "\n")
+  }
   func apply(_ input: String) -> String {
     var out = RomanText.convert(input)
     for (regex, replacement) in replacements {
@@ -74,7 +100,13 @@ struct Writing {
     }
     if mode == "Professional", let first = out.first {
       out = first.uppercased() + out.dropFirst()
-      if out.last?.isLetter == true { out += out.hasPrefix("Could you") ? "?" : "." }
+      if out.last?.isLetter == true {
+        let question = [
+          "could you ", "can you ", "would you ", "how do ", "what is ", "where is ", "when is ",
+          "why is ",
+        ].contains { out.lowercased().hasPrefix($0) }
+        out += question ? "?" : "."
+      }
     }
     return RomanText.convert(out).trimmingCharacters(in: .whitespacesAndNewlines)
   }

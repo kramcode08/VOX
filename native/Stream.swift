@@ -1,62 +1,27 @@
 import Foundation
 
-// A committed prefix is immutable. Re-anchor after revisions by finding the
-// longest matching tail close to its previous position. Never send backspaces.
-struct Agreement {
-  private var previous = [String]()
-  private var committed = [String]()
+// Only complete audio windows enter this draft. Preview hypotheses may change
+// every word, including the first, without touching the destination.
+struct Utterance {
+  private(set) var text = ""
   private var overlap = [String]()
-  private var separated = false
-  private(set) var provisional = ""
   private func key(_ word: String) -> String {
-    let v = word.lowercased().trimmingCharacters(in: .punctuationCharacters)
-    return v.isEmpty ? word : v
+    word.lowercased().trimmingCharacters(in: .punctuationCharacters)
   }
-  private func skip(_ words: [String]) -> Int {
-    guard !overlap.isEmpty else { return 0 }
-    for n in stride(from: min(10, words.count, overlap.count), through: 1, by: -1) {
-      if overlap.suffix(n).map(key) == words.prefix(n).map(key) { return n }
-    }
-    return 0
-  }
-  mutating func advance(_ text: String, final: Bool, rolling: Bool = false) -> String {
-    let all = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-    let words = Array(all.dropFirst(skip(all)))
-    var end = words.count
-    if !final {
-      end = 0
-      while end < min(words.count, previous.count) && words[end] == previous[end] { end += 1 }
-      end = min(end, max(0, words.count - 1))
-    }
-    previous = words
-    var start = committed.count
-    if start > 0 {
-      outer: for n in stride(from: min(5, start, words.count), through: 1, by: -1) {
-        for offset in [0, -1, 1, -2, 2, -3, 3] {
-          let candidate = start + offset
-          if candidate >= n && candidate <= words.count
-            && words[(candidate - n)..<candidate].map(key) == committed.suffix(n).map(key)
-          {
-            start = candidate
-            break outer
-          }
-        }
+  mutating func append(_ output: String, rolling: Bool) {
+    let tokens = output.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    var skip = 0
+    for n in stride(from: min(tokens.count, overlap.count), through: 1, by: -1) {
+      if overlap.suffix(n).map(key) == tokens.prefix(n).map(key) {
+        skip = n
+        break
       }
     }
-    var piece = ""
-    if start < end {
-      let added = words[start..<end].joined(separator: " ")
-      piece = (separated ? " " : "") + added
-      separated = true
-      committed = Array(words.prefix(end))
+    if skip < tokens.count {
+      if !text.isEmpty { text += " " }
+      text += tokens.dropFirst(skip).joined(separator: " ")
     }
-    provisional = final ? "" : words.dropFirst(max(start, end)).joined(separator: " ")
-    if final {
-      overlap = rolling ? Array(all.suffix(10)) : []
-      committed.removeAll()
-      previous.removeAll()
-    }
-    return piece
+    overlap = rolling ? Array(tokens.suffix(10)) : []
   }
 }
 
@@ -66,21 +31,27 @@ final class Stream {
   var preview: (String) -> Void = { _ in }
   var finish: (String?) -> Void = { _ in }
   var format: (String) -> String = { $0 }
-  private var agreement = Agreement()
-  var automaticLists = true
-  private var lists = SpokenList()
-  private var previewTail = ""
-  private func deliver(_ text: String) {
-    if text.isEmpty || cancelled { return }
-    didType = true
-    previewTail = String((previewTail + text).suffix(150))
-    insert(text)
+  private var draft = Utterance()
+  private var latest: String?
+  private var finished = false
+  private func deliver() {
+    guard released, !finished, !cancelled else { return }
+    finished = true
+    let result = format(draft.text).trimmingCharacters(in: .whitespacesAndNewlines)
+    draft = Utterance()
+    latest = nil
+    guard !result.isEmpty else {
+      finish("No speech detected.")
+      return
+    }
+    preview(String(result.suffix(150)))
+    if !cancelled { insert(result) }
+    if !cancelled { finish(nil) }
   }
   private var samples = [Float]()
   private var inFlight = false, released = false, cancelled = false
   private var last = 0, voicedUntil = 0, voiceSamples = 0
   private var generation = 0
-  private var didType = false
   private let rate = 16000
   init(_ worker: Recognizer) { self.worker = worker }
 
@@ -120,24 +91,22 @@ final class Stream {
     cancelled = true
     worker.stop()
     samples.removeAll()
-    agreement = Agreement()
-    lists = SpokenList()
-    previewTail = ""
+    draft = Utterance()
+    latest = nil
     preview("")
     insert = { _ in }
     finish = { _ in }
     format = { $0 }
   }
   private func pump() {
-    guard !cancelled, !inFlight else { return }
+    guard !cancelled, !finished, !inFlight else { return }
     let boundary = rate * 12
     let rolling = samples.count > boundary
     let pause = voicedUntil > 0 && samples.count - voicedUntil >= rate
     let final = released || pause || rolling
     guard voiceSamples >= 1280 else {
       if released {
-        if automaticLists { deliver(lists.consume("", end: true)) }
-        if !cancelled { finish(didType ? nil : "No speech detected.") }
+        deliver()
       } else if pause {
         samples.removeAll()
         last = 0
@@ -146,7 +115,25 @@ final class Stream {
       }
       return
     }
-    guard final || samples.count - last >= 12800 else { return }
+    // Reuse a completed decode when all subsequent frames were quiet. If the
+    // release overlaps a preview, the callback below checks this condition too.
+    if !rolling, final, let latest, !latest.isEmpty,
+      last == samples.count || last >= voicedUntil + rate / 10
+    {
+      draft.append(latest, rolling: false)
+      self.latest = nil
+      samples.removeAll()
+      last = 0
+      voicedUntil = 0
+      voiceSamples = 0
+      if released { deliver() }
+      return
+    }
+    let quietTail = samples.count - voicedUntil >= rate / 5 && last < voicedUntil + rate / 10
+    guard final || quietTail || (samples.count - last >= 12800 && voicedUntil > last) else {
+      return
+    }
+    latest = nil
     let count = min(samples.count, boundary)
     let window = Array(samples.prefix(count))
     if final {
@@ -174,17 +161,17 @@ final class Stream {
         self.finish("Local decoder stopped. Check the model and retry.")
         return
       }
-      let text = self.format(output.trimmingCharacters(in: .whitespacesAndNewlines))
-      let stable = self.agreement.advance(text, final: final, rolling: rolling)
-      self.deliver(self.automaticLists ? self.lists.consume(stable) : stable)
-      guard !self.cancelled else { return }
-      // Render tentative words with a copy. Only stable tokens change the parser.
-      var draft = self.lists
-      let pending = self.agreement.provisional
-      let suffix =
-        self.automaticLists
-        ? draft.consume(pending, end: true) : (pending.isEmpty ? "" : " " + pending)
-      self.preview(self.previewTail + suffix)
+      let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+      if final {
+        self.draft.append(text, rolling: rolling)
+      } else {
+        self.latest = text
+      }
+      if !self.released {
+        var visible = self.draft
+        if !final { visible.append(text, rolling: false) }
+        self.preview(String(self.format(String(visible.text.suffix(900))).suffix(150)))
+      }
       self.pump()
     }
   }

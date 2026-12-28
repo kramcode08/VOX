@@ -44,21 +44,17 @@ import WebKit
           }
           return ys;
         }
-        let enter = 0, attempts = 0, breaks = 0;
+        let enter = 0, attempts = 0, pastes = 0;
         box.addEventListener('paste', e => {
-          if(e.clipboardData.getData('text/plain') !== String.fromCharCode(10)) {
+          pastes++;
+          const payload = e.clipboardData.getData('text/plain');
+          if (\(mode == "chatBlocked")) { e.preventDefault(); return; }
+          if (\(mode == "chatDelay")) {
             e.preventDefault();
-            breaks = -100;
-          } else { breaks++; }
-        });
-        box.addEventListener('beforeinput', e => {
-          attempts++;
-          if (\(mode == "chatBlocked")) e.preventDefault();
-          if (\(mode == "chatDelay") && attempts === 1) {
-            e.preventDefault();
-            setTimeout(() => document.execCommand("insertText", false, e.data), 600);
+            setTimeout(() => document.execCommand("insertText",false,payload),600);
           }
         });
+        box.addEventListener('beforeinput', () => attempts++);
         box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.keyCode === 13) { enter++; e.preventDefault(); } });
       </script>
       """, baseURL: nil)
@@ -78,7 +74,7 @@ import WebKit
       || CommandLine.arguments.contains("chatList")
     DispatchQueue.main.asyncAfter(deadline: .now() + (speech ? 18 : 5)) {
       webView.evaluateJavaScript(
-        "[box.value ?? box.innerText,attempts,linePositions(),enter,breaks]"
+        "[box.value ?? box.innerText,attempts,linePositions(),enter,pastes]"
       ) { obj, _ in
         let items = obj as? [Any]
         let expected = digits ? "1\n2\n3" : "Hello, kaise ho? 42\n1. First\n2. Second"
@@ -86,7 +82,7 @@ import WebKit
         // WebKit sometimes adds trailing empty block placeholders. Preserve all
         // internal line breaks and check actual row locations independently.
         if plain {
-          let ok = result == expected && items?[3] as? Int == 0 && items?[4] as? Int == 2
+          let ok = result == expected && items?[3] as? Int == 0 && items?[4] as? Int == 1
           print("Plain multiline value exactly three rows:", ok)
           exit(ok ? 0 : 1)
         }
@@ -94,8 +90,8 @@ import WebKit
         while result.last == "\n" { result.removeLast() }
         let pastes = items?[4] as? Int ?? -1
         let blocked = CommandLine.arguments.contains("chatBlocked")
-        let safe = items?[3] as? Int == 0 && pastes == (blocked ? 0 : ordered ? 3 : 2)
-        print("Verified newline pastes:", pastes, "trailing line feeds:", original - result.count)
+        let safe = items?[3] as? Int == 0 && pastes == 1
+        print("Observed paste count:", pastes, "trailing line feeds:", original - result.count)
         let ys = items?[2] as? [Double] ?? []
         let separate = ys.count == (three ? 3 : 2) && zip(ys, ys.dropFirst()).allSatisfy { $0 < $1 }
         if speech && !digits {
@@ -112,7 +108,7 @@ import WebKit
         }
         let ok =
           safe
-          && (blocked ? result.isEmpty && items?[1] as? Int == 1 : separate && result == expected)
+          && (blocked ? result.isEmpty && items?[1] as? Int == 0 : separate && result == expected)
         print("Composer matched:", ok, "length:", result.utf16.count)
         exit(ok ? 0 : 1)
       }

@@ -137,16 +137,11 @@ import Foundation
     precondition(streaming.consume("two email") == "1. call Sam\n2. email")
     precondition(streaming.consume("John, three leave now.", end: true) == " John\n3. leave now.")
     precondition(streaming.consume("Finish.", end: true) == "Finish.")
-    var a = Agreement()
+    var draft = Utterance()
+    draft.append("There are two things, one call Alex,", rolling: false)
+    draft.append("two send the slides", rolling: false)
     var list = SpokenList()
-    var text = ""
-    for (phrase, last) in [
-      ("There are two things one", false), ("There are two things, one call them", false),
-      ("There are two things, one call Alex,", true), ("two send the slides", true),
-    ] {
-      text += list.consume(a.advance(phrase, final: last))
-    }
-    text += list.consume("", end: true)
+    let text = list.consume(draft.text, end: true)
     precondition(text == "There are two things:\n1. call Alex\n2. send the slides", text)
     print("Spoken lists passed across chunk sizes, ordinary quantities, revisions and pauses.")
   }

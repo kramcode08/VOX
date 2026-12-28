@@ -11,11 +11,12 @@ import Cocoa
     do {
       let mode = CommandLine.arguments[2]
       let chat = mode.hasPrefix("chat")
-      precondition(Insertion.usesTyping("com.openai.codex"))
-      precondition(Insertion.usesTyping("com.openai.chat"))
-      precondition(!Insertion.usesTyping("com.apple.TextEdit"))
-      let target = try Insertion(forceTyping: chat) {
+      precondition(Insertion.isChat("com.openai.codex"))
+      precondition(Insertion.isChat("com.openai.chat"))
+      precondition(!Insertion.isChat("com.apple.TextEdit"))
+      let target = try Insertion(forceChat: chat) {
         print($0)
+        if mode == "move" && $0.contains("Cursor") { exit(0) }
         exit(mode == "chatBlocked" && $0.contains("didn’t advance") ? 0 : 1)
       }
       guard !CommandLine.arguments.contains("select") else {
@@ -31,9 +32,15 @@ import Cocoa
         target.add("voice")
         target.add(CommandLine.arguments.contains("single") ? " हिंदी" : " हिंदी\nnext")
       }
+      if mode == "cancel" {
+        target.cancel()
+        target.flush { fatalError("Cancelled insertion") }
+        exit(0)
+      }
+      if mode == "move" { RunLoop.main.run(until: Date().addingTimeInterval(0.8)) }
       target.flush {
         print("insert verified")
-        exit(mode == "chatBlocked" ? 1 : 0)
+        exit(mode == "chatBlocked" || mode == "move" ? 1 : 0)
       }
       RunLoop.main.run(until: Date().addingTimeInterval(3.5))
       exit(1)

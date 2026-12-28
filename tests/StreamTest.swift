@@ -3,12 +3,12 @@ import Foundation
 @main struct StreamTest {
   static func main() throws {
     signal(SIGPIPE, SIG_IGN)
-    var a = Agreement()
-    assert(a.advance("we write tests", final: false) == "")
-    assert(a.advance("we write code today", final: false) == "we write")
-    assert(a.advance("we write code today.", final: true) == " code today.")
-    assert(a.advance("some more words", final: true, rolling: true) == " some more words")
-    assert(a.advance("more words today", final: true) == " today")
+    var a = Utterance()
+    a.append("We write some more words", rolling: true)
+    a.append("more words today", rolling: false)
+    precondition(a.text == "We write some more words today")
+    a.append("today", rolling: false)
+    precondition(a.text.hasSuffix("today today"))
     let raw = try Data(contentsOf: URL(fileURLWithPath: ".build/whisper.cpp-1.9.5/samples/jfk.wav"))
     let pcm = raw.suffix(from: raw.range(of: Data("data".utf8))!.upperBound + 4).withUnsafeBytes {
       $0.bindMemory(to: Int16.self).map { Float($0) / 32768 }
@@ -18,26 +18,33 @@ import Foundation
       executable: URL(fileURLWithPath: ".build/vox-asr"))
     let stream = Stream(worker)
     var total = ""
-    var early = false
+    var previews = 0
+    var inserts = 0
+    var releaseTime: Date?
+    stream.preview = { if !$0.isEmpty && releaseTime == nil { previews += 1 } }
     var i = 0
     stream.insert = { part in
-      early = early || i < pcm.count
+      precondition(releaseTime != nil)
+      inserts += 1
       total += part
-      print("Committed", part.split(separator: " ").count, "words at", Double(i) / 16000)
+      print("Release to text (ms)", Int(-releaseTime!.timeIntervalSinceNow * 1000))
     }
     var done = false
     stream.finish = { err in
       stream.cancel()
       let text = total.lowercased()
-      print("Final words", text.split(separator: " ").count, "early", early)
+      print(
+        "Final words", text.split(separator: " ").count, "previews", previews, "insertions", inserts
+      )
       precondition(
-        early && err == nil && text.contains("country can do for you")
+        previews > 0 && inserts == 1 && err == nil && text.contains("country can do for you")
           && text.contains("you can do for your country")
           && text.components(separatedBy: "country").count == 3)
       done = true
     }
     func feed() {
       if i >= pcm.count {
+        releaseTime = Date()
         stream.release()
         return
       }

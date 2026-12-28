@@ -4,6 +4,12 @@ import Cocoa
   static func main() {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
+    let main = NSMenu()
+    main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = NSMenu(title: "App")
+    let edit = NSMenu(title: "Edit")
+    edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+    app.mainMenu = main
     let window = NSWindow(
       contentRect: NSRect(x: 160, y: 180, width: 440, height: 150), styleMask: [.titled],
       backing: .buffered, defer: false)
@@ -27,6 +33,13 @@ import Cocoa
     window.makeFirstResponder(single ? field : view)
     let range = NSRange(location: 5, length: CommandLine.arguments.contains("select") ? 2 : 0)
     if single { field.currentEditor()?.selectedRange = range } else { view.selectedRange = range }
+    let moved = CommandLine.arguments.contains("move")
+    let cancel = CommandLine.arguments.contains("cancel")
+    if moved {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+        view.selectedRange = NSRange(location: 1, length: 0)
+      }
+    }
     let list = CommandLine.arguments.contains("list")
     let pipeline = CommandLine.arguments.contains("pipeline") || list
     DispatchQueue.main.asyncAfter(deadline: .now() + (pipeline ? 17 : 4)) {
@@ -51,7 +64,7 @@ import Cocoa
         exit(ok ? 0 : 1)
       }
       let piece = single ? "voice हिंदी" : "voice हिंदी\nnext"
-      let expected = range.length == 0 ? "left " + piece + " right" : value
+      let expected = range.length == 0 && !moved && !cancel ? "left " + piece + " right" : value
       print(final == expected ? "editor passed" : "editor failed")
       exit(final == expected ? 0 : 1)
     }

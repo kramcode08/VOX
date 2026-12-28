@@ -34,11 +34,23 @@ int main(int argc, char **argv) {
         if (size > 16*16000 || !size) return 5;
         std::vector<float> frames(std::max(size, 17600u), 0);
         if (fread(frames.data(), 4, size, stdin) != size) return 6;
-        if (whisper_full(ctx, p, frames.data(), (int)frames.size())) return 7;
+        // Short utterances need less encoder work. Long windows and uncertain
+        // decodes retain the model's normal context for overlap accuracy.
+        p.audio_ctx = size <= 8*16000 ? (int)(((size / 320 + 240) / 32 + 1) * 32) : 0;
         std::string out;
-        for (int i=0; i<whisper_full_n_segments(ctx); i++) {
-            if (whisper_full_get_segment_no_speech_prob(ctx, i) < 0.72f)
-                out += whisper_full_get_segment_text(ctx, i);
+        for (;;) {
+            if (whisper_full(ctx, p, frames.data(), (int)frames.size())) return 7;
+            out.clear();
+            for (int i=0; i<whisper_full_n_segments(ctx); i++) {
+                if (whisper_full_get_segment_no_speech_prob(ctx, i) < 0.72f)
+                    out += whisper_full_get_segment_text(ctx, i);
+            }
+            if (!p.audio_ctx) break;
+            // Retry suspiciously dense or looping speech once before publishing.
+            auto words = std::count(out.begin(), out.end(), ' ');
+            bool repeated = out.size() >= 48 && out.find(out.substr(out.size()-24)) < out.size()-24;
+            if (!repeated && words <= 8 + size*6/16000) break;
+            p.audio_ctx = 0;
         }
         uint32_t length = (uint32_t)out.size();
         if (!fwrite(&length, 4, 1, stdout) || fwrite(out.data(),1,length,stdout)!=length || fflush(stdout)) break;

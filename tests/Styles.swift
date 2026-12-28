@@ -39,6 +39,10 @@ import Foundation
     assert(Writing(p).apply("I am ready, kal milte hain") == "I’m ready, kal milte hain")
     p.mode = "Professional"
     assert(Writing(p).apply("can you please send it") == "Could you please send it?")
+    assert(
+      Writing(p).compose("first call Sam third buy milk second send the file")
+        == "1. Call Sam.\n2. Send the file.\n3. Buy milk.")
+    assert(Writing(p).compose("one two three") == "1\n2\n3")
     p.mode = "Developer"
     assert(
       Writing(p).apply("type script foo_bar open paren id close paren semicolon")

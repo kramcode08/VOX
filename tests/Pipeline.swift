@@ -29,9 +29,11 @@ import Cocoa
     hud.show("Public audio test", "Microphone off", active: true)
     stream.preview = { text in hud.text(text) }
     var n = 0
-    var progressive = false
+    var releaseTime: Date?
+    var writes = 0
     stream.insert = { delta in
-      if n < pcm.count { progressive = true }
+      precondition(releaseTime != nil && writes == 0)
+      writes += 1
       insert.add(delta)
     }
     stream.finish = { reason in
@@ -44,12 +46,15 @@ import Cocoa
           NSWorkspace.shared.frontmostApplication?.processIdentifier == front.processIdentifier
         hud.close()
         stream.cancel()
-        print("Progressive delivery:", progressive, "Focus preserved:", focus)
-        exit(focus && progressive ? 0 : 1)
+        print(
+          "Release to verified paste (ms):", Int(-releaseTime!.timeIntervalSinceNow * 1000),
+          "Focus preserved:", focus)
+        exit(focus && writes == 1 ? 0 : 1)
       }
     }
     func next() {
       if n >= pcm.count {
+        releaseTime = Date()
         stream.release()
         return
       }

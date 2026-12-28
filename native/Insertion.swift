@@ -20,14 +20,14 @@ private func selection(_ element: AXUIElement) -> CFRange? {
   return range
 }
 
-// Only the constant LF can be pasted. Preserve every original representation
+// Publish the finished phrase locally for one paste. Preserve prior representations
 // in memory, and never restore over a newer copy from another application.
-final class LineBreakPaste {
+final class TemporaryPaste {
   private let board: NSPasteboard
   private var saved = [NSPasteboardItem]()
   private var owned: Int?
   var stillCurrent: Bool { owned == board.changeCount }
-  init?(_ board: NSPasteboard = .general) {
+  init?(_ text: String, on board: NSPasteboard = .general) {
     self.board = board
     let before = board.changeCount
     guard let items = board.pasteboardItems else { return nil }
@@ -52,7 +52,8 @@ final class LineBreakPaste {
       saved.append(copy)
     }
     let line = NSPasteboardItem()
-    guard line.setString("\n", forType: .string),
+    guard !text.isEmpty, line.setString(text, forType: .string),
+      line.setData(Data(), forType: .init("org.nspasteboard.ConcealedType")),
       line.setData(Data(), forType: .init("org.nspasteboard.TransientType")),
       board.changeCount == before
     else { return nil }
@@ -75,21 +76,22 @@ final class LineBreakPaste {
 }
 
 final class Insertion {
-  private var lineBreak: LineBreakPaste?
+  private var pasteboard: TemporaryPaste?
   // Rich-text composers can report AXSelectedText as writable and silently ignore edits.
-  static func usesTyping(_ bundle: String?) -> Bool {
+  static func isChat(_ bundle: String?) -> Bool {
     bundle == "com.openai.codex" || bundle == "com.openai.chat"
   }
-  private let typing: Bool
+  private let chat: Bool
   private let pid: pid_t
   private let app, element: AXUIElement
-  private var caret: Int
-  private var queue = [String]()
+  private let caret: Int
+  private var pending = ""
+  private var submitted = false
   private var writing = false, cancelled = false
   private var complete: (() -> Void)?
   private let failure: (String) -> Void
 
-  init(forceTyping: Bool = false, failure: @escaping (String) -> Void) throws {
+  init(forceChat: Bool = false, failure: @escaping (String) -> Void) throws {
     self.failure = failure
     guard AXIsProcessTrusted() else {
       throw VoxError.problem("Enable VOX in Privacy & Security → Accessibility.")
@@ -98,12 +100,12 @@ final class Insertion {
     else {
       throw VoxError.problem("Place the cursor in another app first.")
     }
-    typing = forceTyping || Self.usesTyping(front.bundleIdentifier)
+    chat = forceChat || Self.isChat(front.bundleIdentifier)
     pid = front.processIdentifier
     app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, 0.2)
     var candidate = focused(app)
-    if typing && candidate == nil {
+    if chat && candidate == nil {
       // A cold web accessibility tree can return no element on its first query.
       // Only retry discovery. Never retry an edit.
       Thread.sleep(forTimeInterval: 0.06)
@@ -135,98 +137,74 @@ final class Insertion {
     return writing || (selection(element).map { $0.location == caret && $0.length == 0 } ?? false)
   }
   func add(_ text: String) {
-    guard !cancelled else { return }
-    var piece = ""
-    // Never send Return. Separate line feeds from the surrounding text.
-    for char in text {
-      if !piece.isEmpty && (typing || piece.utf16.count + String(char).utf16.count > 20) {
-        queue.append(piece)
-        piece = ""
-      }
-      piece.append(char)
-    }
-    if !piece.isEmpty { queue.append(piece) }
-    pump()
+    guard !cancelled, !submitted else { return }
+    pending += text
   }
   func flush(_ done: @escaping () -> Void) {
-    complete = done
-    pump()
-  }
-  func cancel() {
-    cancelled = true
-    lineBreak = nil
-    queue.removeAll()
-    complete = nil
-  }
-  private func pump() {
-    guard !cancelled, !writing else { return }
-    if queue.isEmpty {
-      let done = complete
-      complete = nil
-      done?()
+    guard !cancelled, !submitted else { return }
+    submitted = true
+    guard !pending.isEmpty else {
+      done()
       return
     }
     guard valid() else {
-      failure("Cursor or focus changed. Dictation stopped.")
+      fail("Cursor or focus changed. Nothing was pasted.")
       return
     }
-    let piece = queue.removeFirst()
-    writing = true
-    var canSet = DarwinBoolean(false)
-    if !typing {
-      AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &canSet)
-    }
-    if canSet.boolValue {
-      guard
-        AXUIElementSetAttributeValue(
-          element, kAXSelectedTextAttribute as CFString, piece as CFString) == .success
-      else {
-        failure("This field refused the edit. Try TextEdit.")
+    let text = pending
+    pending = ""
+    complete = done
+    let key = CGKeyCode(kVK_ANSI_V)
+    if CGPreflightPostEventAccess(),
+      let source = CGEventSource(stateID: .privateState),
+      let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
+      let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false),
+      let paste = TemporaryPaste(text)
+    {
+      pasteboard = paste
+      guard valid(), paste.stillCurrent else {
+        fail("Clipboard, cursor or focus changed. Nothing was pasted.")
         return
       }
-    } else {
-      let newline = typing && piece == "\n"
-      let key: CGKeyCode = newline ? CGKeyCode(kVK_ANSI_V) : 0
-      guard CGPreflightPostEventAccess(), piece.utf16.count <= 20,
-        let source = CGEventSource(stateID: .privateState),
-        let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
-        let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-      else {
-        failure("Keyboard insertion unavailable. Check Accessibility.")
-        return
-      }
-      if newline {
-        guard let paste = LineBreakPaste() else {
-          failure("Couldn’t safely preserve the clipboard. Stopped before the line break.")
-          return
-        }
-        lineBreak = paste
-        guard unchanged(), let current = selection(element), current.location == caret,
-          current.length == 0
-        else {
-          lineBreak = nil
-          failure("Cursor or focus changed. Dictation stopped.")
-          return
-        }
-        guard paste.stillCurrent else {
-          lineBreak = nil
-          failure("Clipboard changed. Stopped before pasting a line break.")
-          return
-        }
-      }
-      let utf = Array(piece.utf16)
+      writing = true
       for event in [down, up] {
-        event.flags = newline ? .maskCommand : []
+        event.flags = .maskCommand
         event.setIntegerValueField(.eventSourceUserData, value: Shortcut.marker)
-        if !newline { event.keyboardSetUnicodeString(stringLength: utf.count, unicodeString: utf) }
         event.postToPid(pid)
       }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) { self.verify(text, attempt: 0) }
+      return
     }
-    if typing {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.005) { self.verify(piece, attempt: 0) }
-    } else {
-      verify(piece, attempt: 0)
+    // If we cannot safely use the clipboard, try a single native edit only
+    // before any paste was sent, and only in compatible native fields.
+    var writable = DarwinBoolean(false)
+    guard !chat, valid(),
+      AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &writable)
+        == .success,
+      writable.boolValue
+    else {
+      fail("Couldn’t safely use the clipboard. Nothing was pasted.")
+      return
     }
+    writing = true
+    guard
+      AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFString)
+        == .success
+    else {
+      fail("This field refused the edit. Try TextEdit.")
+      return
+    }
+    verify(text, attempt: 0)
+  }
+  func cancel() {
+    cancelled = true
+    pending = ""
+    pasteboard = nil
+    complete = nil
+  }
+  private func fail(_ reason: String) {
+    cancel()
+    failure(reason)
   }
   private static func equivalent(_ actual: String, _ typed: String) -> Bool {
     // Web editors may expose a trailing space as NBSP or render smart quotes.
@@ -243,7 +221,7 @@ final class Insertion {
   private func verify(_ piece: String, attempt: Int) {
     guard !cancelled else { return }
     guard unchanged() else {
-      failure("Focus lost. Check the last words.")
+      fail("Focus lost. Check the draft before trying again.")
       return
     }
     let current = selection(element)
@@ -255,33 +233,31 @@ final class Insertion {
         AXUIElementCopyParameterizedAttributeValue(
           element, kAXStringForRangeParameterizedAttribute as CFString, value, &actual) == .success,
         let readback = actual as? String, readback != piece,
-        !typing || !Self.equivalent(readback, piece)
+        !Self.equivalent(readback, piece)
       {
-        failure("Editor modified the last words. Stopped to avoid duplication.")
+        fail("Editor changed the text. Check the draft before trying again.")
         return
       }
-      if let lineBreak {
-        guard lineBreak.restore() else {
-          failure("Couldn’t restore the clipboard. Dictation stopped.")
+      if let pasteboard {
+        guard pasteboard.restore() else {
+          fail("Couldn’t restore the clipboard. Dictation stopped.")
           return
         }
-        self.lineBreak = nil
+        self.pasteboard = nil
       }
-      caret = end
-      writing = false
-      DispatchQueue.main.async { self.pump() }
+      let done = complete
+      complete = nil
+      done?()
     } else if attempt < 32 {
       DispatchQueue.main.asyncAfter(deadline: .now() + (attempt < 4 ? 0.01 : 0.04)) {
         self.verify(piece, attempt: attempt + 1)
       }
     } else {
-      lineBreak = nil
-      if typing && piece == "\n" {
-        failure("Couldn’t confirm a new line. Stopped to avoid repeating text.")
-      } else if let range = current, range.location == caret, range.length == 0 {
-        failure("The cursor didn’t advance. Check the last word before continuing.")
+      pasteboard = nil
+      if let range = current, range.location == caret, range.length == 0 {
+        fail("The cursor didn’t advance. Check the draft before trying again.")
       } else {
-        failure("Couldn’t confirm the last edit. Stopped to avoid repeating text.")
+        fail("Couldn’t confirm the last edit. Stopped to avoid repeating text.")
       }
     }
   }
