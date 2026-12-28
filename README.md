@@ -1,4 +1,4 @@
-# VOX 0.1.4
+# VOX 0.1.5
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -36,6 +36,8 @@ In **General → Bar position**, click **Move bar**. Drag the small floating pil
 ```
 
 The formatter also accepts digits, “first, second, third”, “number one, number two”, and Roman Hinglish markers such as “ek, do, teen”. A heading like “There are three things” is optional. For long first items, giving the count and a heading allows typing to start sooner. Without a heading, VOX waits for the second item to begin before committing a possible list. It keeps at most 36 tokens for this decision. A standalone count of three or more consecutive numbers starting at one appears on separate lines when you release Fn.
+
+If you say “First, call the dentist. Third, buy milk. Second, send the email,” VOX holds the out-of-order portion until Fn is released. It then puts the email second and the milk third. It sorts only when it finds distinct, consecutive labels with content. If it cannot resolve them, it preserves the spoken order. The first item can still appear immediately after a counted heading. Pauses and words such as “okay?” between the heading and the first item are supported.
 
 Short pauses are fine. Releasing Fn ends the list. Numbers can be ambiguous, especially inside an item. Say “number two” clearly when needed. Disable Spoken lists to leave numbers inline. Line breaks require a multiline editor. VOX never presses Return to format a draft.
 
@@ -76,6 +78,7 @@ bash tests/pipeline.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatList
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatThree
+bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatOrder
 ```
 
 See the [implementation plan](docs/PLAN.md), [milestone and QA log](docs/QA.md), and [manual acceptance checklist](docs/ACCEPTANCE.md). Open source notices are included in the app's Resources directory.

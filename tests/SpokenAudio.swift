@@ -52,7 +52,7 @@ import Cocoa
           (args.last == "chatThree"
             ? total.hasPrefix("1. ") && total.contains("\n3. ") : total.contains("\n1. "))
           && total.contains("\n2. ")
-          && total.split(separator: "\n").count == 3
+          && total.split(separator: "\n").count == (args.last == "chatOrder" ? 4 : 3)
         print(
           "List recognized:", ok, "progressive:", early, "lines:",
           total.split(separator: "\n").count)

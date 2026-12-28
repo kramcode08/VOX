@@ -1,5 +1,12 @@
 # VOX engineering log and test report
 
+## 0.1.5 · Out-of-order list items
+
+- Added tests for fillers after counted headings and items spoken first, third, second. Trials include lists with and without headings, digits, Roman Hinglish, four-item sequences, incomplete labels, duplicate labels and ordinary uses of ordinals. Verified that previously committed text remains unchanged while skipped numbers wait for release.
+- Tested the supplied wording in memory across every chunk size. In a separate synthetic speech test using the packaged worker and verified Turbo model, the heading arrived progressively and the three numbered items rendered in numerical order in the offline WebKit composer at vertical offsets of 26, 44 and 62 CSS pixels. The test confirmed the text of each item and no Return events.
+- Regression checks passed for shortcuts, recording bar, writing styles, decoder errors, cancellation, noise, silence and rolling boundaries. The paced recording committed its first word at 2.0 seconds of input and ended with 22 words. Live microphone, physical Fn and the actual ChatGPT draft remain hands-on checks.
+- Verified signatures and matched the extracted archive against the build. ZIP SHA-256 `5d338c9383d59633a5111e903e9e690d569e4a181c68af6719f1c494388c3df4`.
+
 ## 0.1.4 · Lists without a spoken heading
 
 - Verified that Spoken lists was already enabled. The formatter previously required a count and a heading before the first item. It now waits briefly for the next marker and its content when a first item could be a list. A standalone count is handled at release. Ordinary numbers and ambiguous incomplete starts have literal test cases.

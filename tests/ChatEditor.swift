@@ -55,7 +55,8 @@ import WebKit
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     window.makeFirstResponder(webView)
     webView.evaluateJavaScript("box.focus();")
-    let three = CommandLine.arguments.contains("chatThree")
+    let ordered = CommandLine.arguments.contains("chatOrder")
+    let three = ordered || CommandLine.arguments.contains("chatThree")
     let speech = three || CommandLine.arguments.contains("chatList")
     DispatchQueue.main.asyncAfter(deadline: .now() + (speech ? 18 : 5)) {
       webView.evaluateJavaScript("[box.innerText,attempts,linePositions(),enter]") { obj, _ in
@@ -67,9 +68,9 @@ import WebKit
         let separate = ys.count == (three ? 3 : 2) && zip(ys, ys.dropFirst()).allSatisfy { $0 < $1 }
         if speech {
           let lines = result.lowercased().components(separatedBy: "\n")
-          let list = three ? lines : Array(lines.dropFirst())
+          let list = three && !ordered ? lines : Array(lines.dropFirst())
           let ok =
-            separate && items?.last as? Int == 0 && lines.count == 3
+            separate && items?.last as? Int == 0 && lines.count == (ordered ? 4 : 3)
             && list[0].hasPrefix("1. ") && list[0].contains("dentist")
             && list[1].hasPrefix("2. ") && list[1].contains("email")
             && (!three || (list[2].hasPrefix("3. ") && list[2].contains("milk")))

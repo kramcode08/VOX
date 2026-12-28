@@ -65,7 +65,7 @@ struct SpokenList {
     if !heading.isEmpty {
       let title = heading.joined(separator: " ").trimmingCharacters(
         in: CharacterSet(charactersIn: ".,;:–—-"))
-      write(title + ":", to: &output)
+      write(title.hasSuffix("?") ? title : title + ":", to: &output)
     }
     output += (started ? "\n" : "") + "\(next)."
     started = true
@@ -86,8 +86,9 @@ struct SpokenList {
       return
     }
     if !heading.isEmpty && heading.count < 4 && marker.isEmpty
-      && ["hain", "hai", "haiin", "are", "hainji", ":", "-", "—"].contains(
-        token.isEmpty ? word : token)
+      && ["hain", "hai", "haiin", "are", "hainji", "okay", "ok", "so", "right", ":", "-", "—"]
+        .contains(
+          token.isEmpty ? word : token)
     {
       heading.append(word)
       return
@@ -222,12 +223,82 @@ struct SpokenList {
     }
     candidate.append(word)
   }
+  // Keep only a suffix that jumped over a numbered item. Nothing previously
+  // inserted is moved. Release can resolve a complete set of distinct markers.
+  private var deferredItems: [String] = []
+  private var missing = 0
+  private var upperBound = 0
+  private static let ordinals: Set<String> = [
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+    "ninth", "tenth", "1st", "2nd", "3rd", "pehla", "pehli", "pahla", "pahli",
+    "dusra", "doosra", "dusri", "doosri", "teesra", "teesri", "chautha", "chauthi",
+  ]
+  private func label(_ word: String, afterBreak: Bool) -> Int? {
+    let token = key(word)
+    guard Self.ordinals.contains(token) || (token != "do" && (afterBreak || boundary(word))) else {
+      return nil
+    }
+    return number(token)
+  }
+  private mutating func enqueue(_ word: String, to output: inout String) {
+    if !deferredItems.isEmpty {
+      deferredItems.append(word)
+      return
+    }
+    let before = candidate.last.map(key) ?? previous
+    let descriptive =
+      !atBoundary && ["the", "a", "my", "our", "your", "his", "her", "their"].contains(before)
+    if !descriptive && !needContent && !awaitingSecondItem,
+      let id = label(word, afterBreak: atBoundary)
+    {
+      let counted = next > 0 && next <= total && (inItem || !heading.isEmpty)
+      let possibleFirst = candidate.count >= 2 && !candidate.allSatisfy { number(key($0)) != nil }
+      let expected = counted ? next : 2
+      let limit = counted ? total : 99
+      if (counted || possibleFirst) && id > expected && id <= limit {
+        deferredItems = [word]
+        missing = expected
+        upperBound = limit
+        return
+      }
+    }
+    route(word, to: &output)
+  }
+  private func orderedSuffix() -> [String] {
+    guard !deferredItems.isEmpty else { return [] }
+    var items: [Int: [String]] = [:]
+    var current = 0
+    var separated = true
+    for word in deferredItems {
+      if let index = label(word, afterBreak: separated), index >= missing, index <= upperBound {
+        guard items[index] == nil else { return deferredItems }
+        current = index
+      }
+      items[current, default: []].append(word)
+      separated = boundary(word)
+    }
+    let indexes = items.keys.sorted()
+    guard indexes == Array(missing..<(missing + items.count)),
+      items.values.allSatisfy({ $0.count > 1 })
+    else { return deferredItems }
+    return indexes.flatMap { index -> [String] in
+      var item = items[index]!
+      if item.count > 2, let last = item.last, Self.joins.contains(key(last)) {
+        item.removeLast()
+      }
+      if let last = item.last, last.count > 1, last.last == "," || last.last == ";" {
+        item[item.count - 1] = String(last.dropLast())
+      }
+      return item
+    }
+  }
   mutating func consume(_ stable: String, end: Bool = false) -> String {
     var output = ""
     for token in stable.split(whereSeparator: { $0.isWhitespace }) {
-      route(String(token), to: &output)
+      enqueue(String(token), to: &output)
     }
     if end {
+      for word in orderedSuffix() { route(word, to: &output) }
       // A standalone count has no item text. Preserve the words or digits and
       // omit only separator punctuation. Do not split a count embedded in prose.
       if !started, candidate.count >= 3,
