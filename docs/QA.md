@@ -1,5 +1,13 @@
 # VOX engineering log and test report
 
+## 0.1.4 · Lists without a spoken heading
+
+- Verified that Spoken lists was already enabled. The formatter previously required a count and a heading before the first item. It now waits briefly for the next marker and its content when a first item could be a list. A standalone count is handled at release. Ordinary numbers and ambiguous incomplete starts have literal test cases.
+- Tested English and Roman Hinglish, digits, ordinals, repeated prefixes, counts, quantities, pauses and partial chunks. Confirmed the first two items commit before the third without erasing text. List formatting remains heuristic. Long introductions and ambiguous quantities can still change the result.
+- With synthetic English speech, the packaged worker and local Turbo model progressively produced three items starting directly with “One, call the dentist.” The offline WebKit editor measured the positions of the three numbers at 8, 26 and 44 CSS pixels from the top. The counted two-item control also passed at offsets 26 and 44 below the heading. No Return key was detected. Live dictation and ChatGPT itself still need a hands-on check.
+- Passed Swift type checking, key and recording bar tests, style checks, cancellation, silence, white noise and decoder failure checks. The paced English regression committed its first word at 2.1 seconds of input and finished with 22 words.
+- ZIP SHA-256 `265e16cfb3b356e166d829f6cca50e98350800fb837270fd441631d2cf8a5185`.
+
 ## 0.1.3 · ChatGPT insertion
 
 - A disposable, offline WebKit composer reproduced the empty-field failure with the previous code. AXSelectedText advertised write access and accepted the call, yet the draft length stayed at zero. This isolated reproduction does not establish the exact behavior of ChatGPT.

@@ -28,7 +28,7 @@ import Cocoa
         print("Editor not frontmost")
         exit(1)
       }
-      target = try Insertion(forceTyping: args.last == "chatList") {
+      target = try Insertion(forceTyping: args.last?.hasPrefix("chat") == true) {
         print($0)
         exit(1)
       }
@@ -49,7 +49,9 @@ import Cocoa
         stream.cancel()
         hud.close()
         let ok =
-          total.contains("\n1. ") && total.contains("\n2. ")
+          (args.last == "chatThree"
+            ? total.hasPrefix("1. ") && total.contains("\n3. ") : total.contains("\n1. "))
+          && total.contains("\n2. ")
           && total.split(separator: "\n").count == 3
         print(
           "List recognized:", ok, "progressive:", early, "lines:",

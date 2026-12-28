@@ -131,12 +131,113 @@ struct SpokenList {
     }
     literal(word, to: &output)
   }
+  // A first item alone is ambiguous. Keep a bounded prefix until the second
+  // marker has content, then feed both items through the normal streaming path.
+  // Once written, text is never reformatted in the target application.
+  private var candidate: [String] = []
+  private var awaitingSecondItem = false
+  private var atBoundary = true
+  private func boundary(_ word: String) -> Bool {
+    word.last.map { ".,:;!?–—".contains($0) } ?? false
+  }
+  private mutating func resolveCandidate(asList: Bool, to output: inout String) {
+    if asList {
+      next = 1
+      total = 99
+      let firstIndex = Self.prefixes.contains(key(candidate[0])) ? 1 : 0
+      romanHindi = ["ek", "pehla", "pehli"].contains(key(candidate[firstIndex]))
+      // The second marker is already known. A quantity within the first item
+      // ("wait for two minutes") must not steal its place.
+      var content = candidate.dropFirst(firstIndex + 1).dropLast()
+      if content.count > 1, let last = content.last, Self.prefixes.contains(key(last)) {
+        content = content.dropLast()
+      }
+      if content.count > 1, let last = content.last, Self.joins.contains(key(last)) {
+        content = content.dropLast()
+      }
+      beginItem(to: &output)
+      for word in content { literal(word, to: &output) }
+      needContent = true
+    } else {
+      for word in candidate { accept(word, to: &output) }
+    }
+    candidate.removeAll()
+    awaitingSecondItem = false
+  }
+  private mutating func route(_ word: String, to output: inout String) {
+    let token = key(word)
+    let start =
+      atBoundary || Self.headings.contains(previous)
+      || ["list", "follows", "like", "are", "hain", "hai"].contains(previous)
+    defer { atBoundary = boundary(word) }
+    if awaitingSecondItem {
+      // "First I want to do two things" can introduce a counted list of its own.
+      let countHeading = Self.headings.contains(token) && !boundary(candidate.last!)
+      resolveCandidate(asList: !countHeading, to: &output)
+      accept(word, to: &output)
+      return
+    }
+    if candidate.count == 1 && Self.prefixes.contains(key(candidate[0])) && number(token) != 1 {
+      resolveCandidate(asList: false, to: &output)
+    }
+    if candidate.count >= 36 { resolveCandidate(asList: false, to: &output) }
+    if candidate.isEmpty {
+      let listActive = next > 0 && (next <= total || needContent)
+      let explicit = Self.prefixes.contains(token) || (number(token) == 1 && boundary(word))
+      if !listActive && (explicit || (start && number(token) == 1)) {
+        candidate = [word]
+      } else {
+        accept(word, to: &output)
+      }
+      return
+    }
+
+    let prefixed = Self.prefixes.contains(key(candidate[0]))
+    let firstIndex = prefixed ? 1 : 0
+    if candidate.count > firstIndex + 1, number(token) == 2 {
+      let first = key(candidate[firstIndex])
+      let last = key(candidate.last!)
+      let ordinal = !["one", "1", "ek"].contains(first)
+      let linked = Self.joins.contains(last)
+      let marked =
+        ordinal && token != "two" || boundary(word)
+        || Self.prefixes.contains(last) || atBoundary
+        || (linked && candidate.count > 1 && boundary(candidate[candidate.count - 2]))
+      // Avoid quantities such as "one coffee and two sandwiches" or "one or two days".
+      let ambiguous =
+        [
+          "or", "to", "for", "from", "in", "of", "at", "out", "by", "every", "per", "se", "hundred",
+          "thousand", "point", "plus", "minus", "and", "within", "after", "before", "costs",
+          "takes", "is", "was", "has", "need", "needs", "want", "buy", "have", "spend", "take",
+        ].contains(last)
+        || (linked && first != "ek")
+      let englishVerb = token == "do" && !["ek", "pehla", "pehli"].contains(first)
+      let decimal = last == "point" && !prefixed && !atBoundary && candidate.count == firstIndex + 2
+      if !englishVerb && !decimal
+        && (marked || !ambiguous
+          || (linked && (prefixed || ordinal || boundary(candidate[firstIndex]))))
+      {
+        awaitingSecondItem = true
+      }
+    }
+    candidate.append(word)
+  }
   mutating func consume(_ stable: String, end: Bool = false) -> String {
     var output = ""
     for token in stable.split(whereSeparator: { $0.isWhitespace }) {
-      accept(String(token), to: &output)
+      route(String(token), to: &output)
     }
     if end {
+      // A standalone count has no item text. Preserve the words or digits and
+      // omit only separator punctuation. Do not split a count embedded in prose.
+      if !started, candidate.count >= 3,
+        candidate.enumerated().allSatisfy({ number(key($0.element)) == $0.offset + 1 })
+      {
+        output += candidate.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",;")) }
+          .joined(separator: "\n")
+      } else {
+        resolveCandidate(asList: false, to: &output)
+      }
       flushPending(to: &output)
       self = Self()
     }

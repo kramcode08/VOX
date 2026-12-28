@@ -1,4 +1,4 @@
-# VOX 0.1.3
+# VOX 0.1.4
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -27,9 +27,17 @@ In **General → Bar position**, click **Move bar**. Drag the small floating pil
 
 ## Dictating numbered lists
 
-**Transcription → Spoken lists** is on by default, including in Raw and Professional. In a multiline editor, hold the shortcut through the whole list. Try saying “There are two things. Number one, call the dentist. Number two, send the email.” A count and a cue such as things, points, steps or tasks followed by ordered markers produces a heading and one numbered line per item. The formatter also accepts first and second, digits, and common Roman Hinglish cues like “do cheezein hain, ek … aur do …”. Ordinary numbers outside a list stay inline.
+**Transcription → Spoken lists** is on by default in every writing style. In a multiline editor, hold Fn through the whole list. Say “One, call Sam. Two, send the file. Three, buy milk.” VOX starts each item on its own line.
 
-List formatting follows the stable speech tokens. Short pauses are fine. Releasing Fn ends the list. In a list, a quantity can sound like the next item number. Saying “number two” clearly helps. Disable Spoken lists for literal text. VOX inserts newline characters without pressing a Return key. An editor that blocks multiline edits or changes the content may stop insertion.
+```text
+1. call Sam.
+2. send the file.
+3. buy milk.
+```
+
+The formatter also accepts digits, “first, second, third”, “number one, number two”, and Roman Hinglish markers such as “ek, do, teen”. A heading like “There are three things” is optional. For long first items, giving the count and a heading allows typing to start sooner. Without a heading, VOX waits for the second item to begin before committing a possible list. It keeps at most 36 tokens for this decision. A standalone count of three or more consecutive numbers starting at one appears on separate lines when you release Fn.
+
+Short pauses are fine. Releasing Fn ends the list. Numbers can be ambiguous, especially inside an item. Say “number two” clearly when needed. Disable Spoken lists to leave numbers inline. Line breaks require a multiline editor. VOX never presses Return to format a draft.
 
 ## Speech and insertion
 
@@ -67,6 +75,7 @@ bash tests/pipeline.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 # Optional local voice fixture, needs ffmpeg and the macOS 22.05 kHz en-US voice
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatList
+bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatThree
 ```
 
 See the [implementation plan](docs/PLAN.md), [milestone and QA log](docs/QA.md), and [manual acceptance checklist](docs/ACCEPTANCE.md). Open source notices are included in the app's Resources directory.

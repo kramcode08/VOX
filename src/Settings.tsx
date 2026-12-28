@@ -267,7 +267,7 @@ export function Settings({
               </Row>
               <Row
                 title="Spoken lists"
-                detail="Say “Two things, one call Sam, two send the file” to type two numbered lines."
+                detail="Say “One call Sam, two send the file, three buy milk” for three numbered lines."
               >
                 <Toggle
                   label="Spoken lists"
@@ -314,7 +314,7 @@ export function Settings({
             <section>
               <Row
                 icon={AudioLines}
-                title="VOX 0.1.3"
+                title="VOX 0.1.4"
                 detail="Apple Silicon · macOS 14 or later"
               />
               <Row
