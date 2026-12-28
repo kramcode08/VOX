@@ -84,7 +84,7 @@ final class Shortcut {
                 return
             }
         }
-        if type == .keyDown || type == .leftMouseDown || type == .rightMouseDown { callback(.typing,"") }
+        if type == .keyDown { callback(.typing,"") }
     }
     func checkRelease() {
         guard let id = held else { return }
