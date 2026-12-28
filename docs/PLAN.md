@@ -1,0 +1,19 @@
+# VOX implementation plan
+
+Target macOS 14+ on Apple Silicon. Start with a Tauri 2 shell and a typed local React client. Only the main window can invoke the native bridge. The Swift controller owns all dictation state. No audio goes through WebKit.
+
+1. **Foundation**. Capture 16 kHz mono PCM with AVFoundation and an explicit device selector. Feed an isolated local inference worker over anonymous pipes. Test on the public upstream JFK sample. Verify models against pinned SHA-256 values. Ship no weights. Benchmark first inference separately from warm inference.
+2. **Global control**. Observe flagsChanged with key code 63 and the function flag. Check device-side flags for right modifiers. Detect custom chords and repeats. Provide a test that never opens the mic. Stop on lost tap, sleep and missing release. Make a status item, keep the app running on window close.
+3. **Live text**. Run one inference at a time, coalesce newer PCM while busy, compare overlapping hypotheses, retain the unstable suffix, finalize at silence or release. Bound continuous speech windows and overlap at forced boundaries. Reject silence. Test actual successive decodes and adversarial revisions.
+4. **Insertion**. Pin PID, AX element and UTF-16 caret. Refuse selected text, passwords and focus drift. Check runtime writability of AXSelectedText. Otherwise try Unicode keyboard events only for a verifiable caret. Confirm movement and inserted value when available. Fail closed without retries or clipboard writes. Exercise disposable controls.
+5. **Privacy and resilience**. Terminate worker on cancel, reject stale callbacks, handle device changes, permission failures and stalled workers. Keep transcript out of preferences, logs, persistence and the webview. Audit storage and network paths.
+6. **Language**. Multilingual Whisper without translation, optional vocabulary hints, conservative deterministic styles and explicit spoken code symbols. Test Unicode, Hinglish and technical identifiers. Evaluate real bilingual quality separately.
+7. **Delivery**. Design a compact native nonactivating HUD, setup flow, privacy explanation and settings. Test builds, exercise the packaged app without mic activation, inspect UI and create a signed local bundle. Document remaining physical tests.
+
+## Feasibility and decisions
+
+Apple's NSEvent.h flags function keys too. Use both the hardware code and the flag. IOLLEvent.h defines separate right modifier masks. Neither guarantees delivery from a keyboard that handles Fn internally. Globe can invoke other system actions. A passive tap cannot reserve a key. Permission probes for a development shell do not establish grants for a new app. AXAttributeConstants.h describes AXSelectedText as read-only, so probe dynamically and verify effects. Do not rewrite an entire AXValue. Clipboard fallbacks expose data to history tools and cannot guarantee restoration, so a visible stop is preferable here.
+
+whisper.cpp provides Metal and multilingual weights including Hindi and English in one package. It decodes windows, with latency and revision costs. sherpa-onnx supports true online ASR but needs a suitable trained streaming model for the actual language pair. Start with the available verified multilingual model, then compare bilingual streaming candidates against recorded opt-in benchmarks before changing engines.
+
+References: [Keyboard settings](https://support.apple.com/guide/mac-help/kbdm162/mac), [CGEvent tap](https://developer.apple.com/documentation/coregraphics/cgevent/tapcreate(tap:place:options:eventsofinterest:callback:userinfo:)), [AX API](https://developer.apple.com/documentation/applicationservices/axuielement_h), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [model registry](https://huggingface.co/ggerganov/whisper.cpp), [sherpa-onnx](https://k2-fsa.github.io/sherpa/onnx/).

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+.build/
+.DS_Store
+src-tauri/gen/
+*.bin
+*.wav

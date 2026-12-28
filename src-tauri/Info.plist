@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>NSMicrophoneUsageDescription</key><string>VOX uses your microphone during dictation and microphone tests. Speech is processed locally.</string>
+<key>LSUIElement</key><true/>
+<key>NSInputMonitoringUsageDescription</key><string>Detect your push-to-talk shortcut in other applications.</string>
+</dict></plist>
