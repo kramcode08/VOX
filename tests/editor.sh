@@ -10,7 +10,7 @@ for mode in multi single select; do
  wait "$pid"
 done
 swiftc -parse-as-library tests/ChatEditor.swift -o .build/chatEditor
-for mode in chat chatDelay chatBlocked; do
+for mode in chatPlain chatDigits chat chatDelay chatBlocked; do
  .build/chatEditor "$mode" &
  pid=$!
  sleep 1.2

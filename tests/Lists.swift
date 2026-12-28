@@ -46,7 +46,12 @@ import Foundation
         "1. wait for two minutes\n2. go home\n3. call Sam."
       ),
       ("First we need two hours.", "First we need two hours."),
-      ("One, two, three.", "One\ntwo\nthree."),
+      ("One, two, three.", "1\n2\n3"),
+      ("1,2,3.", "1\n2\n3"),
+      ("One two and three.", "1\n2\n3"),
+      ("1. 2. 3.", "1\n2\n3"),
+      ("Ek, do, teen.", "1\n2\n3"),
+      ("The code is 123.", "The code is 123."),
       ("1, 2, 3", "1\n2\n3"),
       ("One point two percent.", "One point two percent."),
       ("One hundred two dollars.", "One hundred two dollars."),

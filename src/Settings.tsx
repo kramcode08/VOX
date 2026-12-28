@@ -294,7 +294,12 @@ export function Settings({
             <p>
               VOX stores preferences, dictionary entries, and installed models.
               It keeps audio and recognition text in memory during use, with no
-              recording files, history, clipboard copies, or analytics.
+              recording files, transcript history, or analytics.
+            </p>
+            <p>
+              In ChatGPT, VOX briefly uses the clipboard for line breaks only.
+              Your words are typed directly. VOX keeps the previous clipboard
+              in memory and tries to restore it unless you copy something else.
             </p>
             <p>
               Ending a session releases buffers and stops the decoder. This
@@ -314,7 +319,7 @@ export function Settings({
             <section>
               <Row
                 icon={AudioLines}
-                title="VOX 0.1.5"
+                title="VOX 0.1.6"
                 detail="Apple Silicon · macOS 14 or later"
               />
               <Row

@@ -1,5 +1,14 @@
 # VOX engineering log and test report
 
+## 0.1.6 · Actual line feeds in ChatGPT
+
+- Replaced the special Unicode separator in the ChatGPT path with a targeted paste containing only a single line feed. The old separator passed a WebKit layout test but the user still saw inline output. The new tests inspect each paste payload and require actual newlines without substituting other separators. All other text is typed directly.
+- Tested a spoken standalone count with synthetic speech and Turbo. The formatter produced exactly three digits separated by two line feeds. Also verified compact comma-separated counts, Roman Hinglish, punctuation and ordinary numeric phrases. An offline WebKit textarea held exactly the five expected characters. The offline rich editor displayed the three digits on separate lines and included two extra line feeds at the end of its innerText. The test reports trailing breaks separately. It does not erase them.
+- Verified on an isolated pasteboard that the prior empty state, multiple items and custom representations survive, concealed items are refused and a newer copy is preserved. A live clipboard can change concurrently or be subject to macOS privacy restrictions. Restoration is best effort.
+- The packaged Turbo worker also passed the out-of-order three-item test. Measured vertical positions were 26, 44 and 62 CSS pixels.
+- Validated native text field insertion, selection refusal, delayed and rejected web edits, silence, cancellation, recording bar, keyboard, styles, model boundaries and streaming. The actual ChatGPT editor, physical Fn and live microphone remain unverified.
+- ZIP SHA-256 `6c0c797d5f5f6b01246ba61db6e03d1fb5b51c00f5d2d0541fd87efc51e986cc`.
+
 ## 0.1.5 · Out-of-order list items
 
 - Added tests for fillers after counted headings and items spoken first, third, second. Trials include lists with and without headings, digits, Roman Hinglish, four-item sequences, incomplete labels, duplicate labels and ordinary uses of ordinals. Verified that previously committed text remains unchanged while skipped numbers wait for release.

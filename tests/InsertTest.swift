@@ -22,7 +22,9 @@ import Cocoa
         print("Selection not rejected")
         exit(1)
       }
-      if chat {
+      if mode == "chatDigits" || mode == "chatPlain" {
+        target.add("1\n2\n3")
+      } else if chat {
         target.add("Hello,")
         target.add(" kaise ho? 42\n1. First\n2. Second")
       } else {

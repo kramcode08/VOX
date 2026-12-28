@@ -1,4 +1,4 @@
-# VOX 0.1.5
+# VOX 0.1.6
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -35,7 +35,15 @@ In **General → Bar position**, click **Move bar**. Drag the small floating pil
 3. buy milk.
 ```
 
-The formatter also accepts digits, “first, second, third”, “number one, number two”, and Roman Hinglish markers such as “ek, do, teen”. A heading like “There are three things” is optional. For long first items, giving the count and a heading allows typing to start sooner. Without a heading, VOX waits for the second item to begin before committing a possible list. It keeps at most 36 tokens for this decision. A standalone count of three or more consecutive numbers starting at one appears on separate lines when you release Fn.
+The formatter also accepts digits, “first, second, third”, “number one, number two”, and Roman Hinglish markers such as “ek, do, teen”. A heading like “There are three things” is optional. For long first items, giving the count and a heading allows typing to start sooner. Without a heading, VOX waits for the second item to begin before committing a possible list. It keeps at most 36 tokens for this decision. A standalone count of three or more consecutive numbers starting at one appears as digits on separate lines when you release Fn. Say “one, two, three” in a single hold to get exactly these rows.
+
+```text
+1
+2
+3
+```
+
+VOX needs distinct numbers in the transcript. A single recognized number such as 123 remains intact.
 
 If you say “First, call the dentist. Third, buy milk. Second, send the email,” VOX holds the out-of-order portion until Fn is released. It then puts the email second and the milk third. It sorts only when it finds distinct, consecutive labels with content. If it cannot resolve them, it preserves the spoken order. The first item can still appear immediately after a counted heading. Pauses and words such as “okay?” between the heading and the first item are supported.
 
@@ -47,11 +55,13 @@ The default Raw mode retains the model's wording and punctuation, normalizes whi
 
 The worker decodes growing windows at roughly 800 ms of new audio per request when it keeps up. Consecutive results must agree before a prefix is typed. Pauses and release flush the remaining suffix. Long windows roll at 12 seconds with 1.5 seconds of overlap. The model may still revise a committed word or disagree at a boundary. VOX does not backspace previously typed text. Early latency depends on model startup, audio, and hardware.
 
-VOX checks the app, focused AX element, secure input state and an empty UTF-16 caret. In the ChatGPT Mac app, VOX sends targeted Unicode keyboard events from the first character and checks the caret before advancing. List items use a Unicode line separator together with the next digit. There is no Return shortcut. Elsewhere it probes whether the editor permits writing AXSelectedText and otherwise attempts a targeted Unicode event. It checks caret motion and, where supported, the inserted range. It never pastes or replaces the whole document. An unverifiable edit stops the session without retry. Check your last words if an editor autoformats them. Apps without an accessible caret, password fields, and some custom web canvases cannot be used safely. Switching focus or typing can cancel dictation.
+VOX checks the app, focused AX element, secure input state and an empty UTF-16 caret. In the ChatGPT Mac app, VOX sends targeted Unicode keyboard events from the first character and checks the caret before advancing. For a new line, VOX temporarily puts a single line feed on the local clipboard, sends a targeted paste, checks the cursor and attempts to restore the previous clipboard. It never sends the Return key. Some editors add blank lines at the end or reject a pasted newline. Elsewhere it probes whether the editor permits writing AXSelectedText and otherwise attempts a targeted Unicode event. It checks caret motion and, where supported, the inserted range. It does not paste dictated words or replace the whole document. An unverifiable edit stops the session without retry. Check your last words if an editor autoformats them. Apps without an accessible caret, password fields, and some custom web canvases cannot be used safely. Switching focus or typing can cancel dictation.
 
 ## Privacy
 
-AVFoundation feeds memory buffers to a local process over anonymous pipes. Audio and live text remain outside the webview. No audio files, saved transcripts, dictation log, clipboard backup, telemetry, account, or transcription service are used. Stopping a session discards app references and ends the model process. This cannot guarantee forensic erasure from RAM, swap, diagnostics or other software. The target application controls any text it receives, including its own autosave, sync and undo history.
+In the ChatGPT Mac app, only line breaks use the clipboard. VOX temporarily reads the existing clipboard into memory to preserve it. It stops if it cannot preserve it safely, including for sensitive or promised items and representations totaling over 16 MiB. If the clipboard changes, VOX leaves the newer copy in place. Clipboard managers may observe changes. A crash or a failed restoration could leave a line break on the clipboard. Other applications use direct insertion.
+
+AVFoundation feeds memory buffers to a local process over anonymous pipes. Audio and live text remain outside the webview. No audio files, saved transcripts, dictation log, on-disk clipboard backup, telemetry, account, or transcription service are used. Stopping a session discards app references and ends the model process. This cannot guarantee forensic erasure from RAM, swap, diagnostics or other software. The target application controls any text it receives, including its own autosave, sync and undo history.
 
 UserDefaults domain `app.vox.localdictation` holds preferences and dictionary entries in `Preferences.v1`. The app checks for models in `~/Library/Application Support/VOX/Models/`. A requested download contacts Hugging Face and its storage providers and can use a temporary download file. macOS and WebKit may keep routine application metadata. No dictation is submitted to the model host. To remove VOX, disable Launch at login, quit from the menu, remove the app, and remove its preferences and models if desired.
 
@@ -68,7 +78,7 @@ The script verifies and builds whisper.cpp 1.9.5, links Metal kernels into the w
 
 ## Tests and engineering notes
 
-After building, supply the verified Turbo model path. The desktop tests use a disposable frontmost editor and require Accessibility for the terminal running them. Let the focused editor remain in front until each test exits.
+After building, supply the verified Turbo model path. The desktop tests use a disposable frontmost editor and require Accessibility for the terminal running them. Let the focused editor remain in front until each test exits. Chat editor tests temporarily paste line feeds through the general clipboard. Use a harmless, replaceable clipboard for those tests.
 
 ```sh
 bash scripts/test.sh /path/to/ggml-large-v3-turbo-q8_0.bin
@@ -79,6 +89,7 @@ bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatList
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatThree
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatOrder
+bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatCount
 ```
 
 See the [implementation plan](docs/PLAN.md), [milestone and QA log](docs/QA.md), and [manual acceptance checklist](docs/ACCEPTANCE.md). Open source notices are included in the app's Resources directory.

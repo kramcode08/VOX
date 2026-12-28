@@ -48,6 +48,11 @@ import Cocoa
       func done() {
         stream.cancel()
         hud.close()
+        if args.last == "chatCount" {
+          let exact = total == "1\n2\n3"
+          print("Exact three-row count:", exact)
+          exit(exact ? 0 : 1)
+        }
         let ok =
           (args.last == "chatThree"
             ? total.hasPrefix("1. ") && total.contains("\n3. ") : total.contains("\n1. "))

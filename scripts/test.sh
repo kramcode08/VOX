@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 model="${1:?Pass a path to a verified multilingual ggml-large-v3-turbo-q8_0.bin}"
 swiftc -typecheck native/*.swift
+swiftc native/{Capture,Shortcut,Insertion}.swift tests/LineBreak.swift -o .build/lineBreak
+.build/lineBreak
 swiftc native/HUD.swift tests/Bar.swift -o .build/bar
 .build/bar
 swiftc native/HUD.swift tests/Drag.swift -o .build/drag

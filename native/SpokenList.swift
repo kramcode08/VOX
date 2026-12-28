@@ -295,17 +295,28 @@ struct SpokenList {
   mutating func consume(_ stable: String, end: Bool = false) -> String {
     var output = ""
     for token in stable.split(whereSeparator: { $0.isWhitespace }) {
-      enqueue(String(token), to: &output)
+      // Some decodes omit spaces after the commas in a count.
+      let parts = token.split(separator: ",", omittingEmptySubsequences: false)
+      if !started, parts.count >= 3,
+        parts.enumerated().allSatisfy({
+          number(key(String($0.element))) == $0.offset + 1
+        })
+      {
+        for (index, part) in parts.enumerated() {
+          enqueue(String(part) + (index + 1 < parts.count ? "," : ""), to: &output)
+        }
+      } else {
+        enqueue(String(token), to: &output)
+      }
     }
     if end {
       for word in orderedSuffix() { route(word, to: &output) }
-      // A standalone count has no item text. Preserve the words or digits and
-      // omit only separator punctuation. Do not split a count embedded in prose.
-      if !started, candidate.count >= 3,
-        candidate.enumerated().allSatisfy({ number(key($0.element)) == $0.offset + 1 })
+      // A standalone spoken count becomes exact, unpunctuated digit rows.
+      let labels = candidate.filter { !["and", "aur", "&"].contains(key($0)) }
+      if !started, labels.count >= 3,
+        labels.enumerated().allSatisfy({ number(key($0.element)) == $0.offset + 1 })
       {
-        output += candidate.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",;")) }
-          .joined(separator: "\n")
+        output += (1...labels.count).map(String.init).joined(separator: "\n")
       } else {
         resolveCandidate(asList: false, to: &output)
       }
