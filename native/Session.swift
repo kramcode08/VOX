@@ -25,6 +25,7 @@ final class Session {
         if intent != .meter {
             let worker = try Recognizer(model:prefs.selected.location,language:prefs.locale,hints:prefs.hints)
             let pipe = Stream(worker)
+            pipe.format = Writing(prefs).apply
             stream = pipe
             pipe.insert = { [weak self] piece in self?.target?.add(piece) }
             pipe.preview = { [weak self] text in
