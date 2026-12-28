@@ -1,5 +1,14 @@
 # VOX engineering log and test report
 
+## 0.1.8 · Verifying a paste while an editor refreshes
+
+- Reproduced the prior focus warning with an offline composer that temporarily blurred during an edit and another that replaced its field after receiving the paste. Both editors ultimately had all the text. This establishes a failure in the old verification logic. It does not prove which event occurred during any live dictation.
+- The pre-paste check still rejects changes to the application, field, cursor, selection, secure input or clipboard. After dispatch, verification has its own bounded timer. A replacement field requires the original window, identifier, role and matching range. A missing caret can be handled by checking the original control's length change and exact inserted text. An incomplete or ambiguous result is never sent again.
+- Passed all 14 disposable editor cases, including partial then complete, field replacement, dismissed caret, persistent prefix only, blocked paste, cursor movement, selection and cancellation. Exactly one paste reached each web editor.
+- The release path now waits for queued audio callbacks before finishing recognition. An idle capture test verified queue ordering without starting the microphone. Microphone timing still requires user testing.
+- Passed shortcut, clipboard, bar, style, list, failure, noise and rolling-window tests. The 11-second paced sample delivered once, 565 ms after simulated release. The 22-second sample contained 44 words and four expected occurrences of “country”.
+- The signed archive matched the packaged app. ZIP SHA-256 `061c4f253192831c9600bc95106226edd1afb3ca6e89f01873d23cea71b1c17f`.
+
 ## 0.1.7 · One paste on release
 
 This version supersedes the earlier progressive typing and line-feed-only clipboard behavior. Audio and draft text stay in memory. One local clipboard paste contains the full formatted utterance. The app tries to restore previous clipboard representations and skips restoration when a newer copy exists. Clipboard managers may still capture the text.

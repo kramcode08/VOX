@@ -72,7 +72,11 @@ final class Session {
     capture?.start(prefs.device)
   }
   private func receive(_ pcm: [Float]) {
-    guard !closed, !ending else { return }
+    guard !closed else { return }
+    if ending {
+      stream?.append(pcm)
+      return
+    }
     lastAudio = Date()
     if !active {
       active = true
@@ -92,8 +96,8 @@ final class Session {
     }
     stream?.append(pcm)
   }
-  private func stopMic() {
-    capture?.stop()
+  private func stopMic(drained: (() -> Void)? = nil) {
+    if let capture { capture.stop(drained: drained) } else { drained?() }
     capture = nil
     active = false
     level = 0
@@ -102,12 +106,10 @@ final class Session {
   func release() {
     guard !ending, !closed else { return }
     ending = true
-    stopMic()
-    if let stream {
-      if show { hud.show("Finishing…", "Processing locally") }
-      stream.release()
-    } else {
-      end(nil)
+    if stream != nil && show { hud.show("Finishing…", "Processing locally") }
+    stopMic { [weak self] in
+      guard let self, !self.closed else { return }
+      if let stream = self.stream { stream.release() } else { self.end(nil) }
     }
   }
   func end(_ message: String?, cancel: Bool = false) {

@@ -27,9 +27,9 @@ import WebKit
     let mode = CommandLine.arguments[1]
     web.loadHTMLString(
       """
-      \(mode == "chatPlain" ? "<textarea rows='5' spellcheck='false'></textarea>" : "<div role='textbox' contenteditable='true' spellcheck='false' style='white-space:pre-wrap;min-height:90px'></div>")
+      \(mode == "chatPlain" ? "<textarea rows='5' spellcheck='false'></textarea>" : "<div id='composer' role='textbox' contenteditable='true' spellcheck='false' style='white-space:pre-wrap;min-height:90px'></div>")
       <script>
-        const box = document.querySelector('textarea,div');
+        let box = document.querySelector('textarea,div');
         // Verify actual rendered positions, independent of the separator representation.
         function linePositions() {
           const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -49,6 +49,38 @@ import WebKit
           pastes++;
           const payload = e.clipboardData.getData('text/plain');
           if (\(mode == "chatBlocked")) { e.preventDefault(); return; }
+          function focusEnd() {
+            box.focus();
+            const r = document.createRange();
+            r.selectNodeContents(box);
+            r.collapse(false);
+            getSelection().removeAllRanges();
+            getSelection().addRange(r);
+          }
+          if (\(mode == "chatBlur" || mode == "chatPartial" || mode == "chatRefresh")) {
+            e.preventDefault();
+            if (\(mode == "chatRefresh")) {
+              const replacement = box.cloneNode(false);
+              box.replaceWith(replacement);
+              box = replacement;
+              focusEnd();
+              document.execCommand("insertText",false,payload);
+              return;
+            }
+            document.execCommand("insertText",false,payload.slice(0,6));
+            box.blur();
+            setTimeout(() => {
+              focusEnd();
+              if (\(mode == "chatBlur")) document.execCommand("insertText",false,payload.slice(6));
+            },550);
+            return;
+          }
+          if (\(mode == "chatDismiss")) {
+            e.preventDefault();
+            document.execCommand("insertText",false,payload);
+            box.blur();
+            return;
+          }
           if (\(mode == "chatDelay")) {
             e.preventDefault();
             setTimeout(() => document.execCommand("insertText",false,payload),600);
@@ -105,6 +137,11 @@ import WebKit
           print("Rendered marker offsets:", ys)
           print("Spoken list reached offline composer without Return:", ok)
           exit(ok ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("chatPartial") {
+          let partial = safe && result == "Hello,"
+          print("Only the original prefix appeared:", partial)
+          exit(partial ? 0 : 1)
         }
         let ok =
           safe

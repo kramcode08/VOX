@@ -1,4 +1,4 @@
-# VOX 0.1.7
+# VOX 0.1.8
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -55,9 +55,9 @@ The default Raw mode retains the model's wording and punctuation, normalizes whi
 
 VOX transcribes in the background while you hold the shortcut. The floating preview may change. A pause finishes an audio segment in memory. Longer segments roll at 12 seconds with 1.5 seconds of overlap. Decoding uses a shorter encoder context for up to eight seconds of audio and the standard context for longer windows. Recognition can still make mistakes, especially at window boundaries.
 
-On release, VOX reuses the last decode if it covers the speech or finishes the remaining audio. It applies your dictionary and style to the complete draft, arranges lists and inserts once. Professional mode also capitalizes numbered items and adds basic punctuation. VOX never presses Return. Hardware, first use, background load and the receiving editor affect latency.
+On release, VOX processes the final audio buffers already queued by the microphone. It reuses the last decode if it covers the speech or finishes the remaining audio. It applies your dictionary and style to the complete draft, arranges lists and inserts once. Professional mode also capitalizes numbered items and adds basic punctuation. VOX never presses Return. Hardware, first use, background load and the receiving editor affect latency.
 
-VOX checks the original app, focused field, secure input state and empty selection before pasting. Changing the cursor, typing, switching apps or cancelling can discard the draft. If a paste cannot start safely, a compatible native field can receive one direct accessibility edit instead. VOX verifies caret movement and reads the inserted range when supported. It will not retry a sent paste or replace a whole document. Some custom editors cannot expose a reliable caret.
+VOX checks the original app, focused field, secure input state and empty selection before pasting. Changing the cursor, typing, switching apps or cancelling can discard the draft. If a paste cannot start safely, a compatible native field can receive one direct accessibility edit instead. VOX verifies caret movement and reads the inserted range when supported. It will not retry a sent paste or replace a whole document. If the editor briefly loses its caret during paste, VOX waits up to about 1.5 seconds for confirmation. A complete result can finish sooner. VOX checks only the inserted range in the original field or an identified replacement in the same window. If the editor keeps only a prefix, VOX warns and stops without duplicating the edit. Some custom editors cannot expose a reliable caret.
 
 ## Privacy
 

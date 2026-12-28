@@ -16,6 +16,7 @@ import Cocoa
       precondition(!Insertion.isChat("com.apple.TextEdit"))
       let target = try Insertion(forceChat: chat) {
         print($0)
+        if mode == "chatPartial" && $0.contains("part of") { exit(0) }
         if mode == "move" && $0.contains("Cursor") { exit(0) }
         exit(mode == "chatBlocked" && $0.contains("didn’t advance") ? 0 : 1)
       }
@@ -38,9 +39,16 @@ import Cocoa
         exit(0)
       }
       if mode == "move" { RunLoop.main.run(until: Date().addingTimeInterval(0.8)) }
+      let watchdog = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
+        if !target.valid() {
+          print("Watchdog stopped the edit")
+          exit(1)
+        }
+      }
       target.flush {
+        watchdog.invalidate()
         print("insert verified")
-        exit(mode == "chatBlocked" || mode == "move" ? 1 : 0)
+        exit(mode == "chatBlocked" || mode == "chatPartial" || mode == "move" ? 1 : 0)
       }
       RunLoop.main.run(until: Date().addingTimeInterval(3.5))
       exit(1)

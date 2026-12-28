@@ -58,9 +58,12 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
       if !session.isRunning { failed("Microphone did not start.") }
     }
   }
-  func stop() {
+  func stop(drained: (() -> Void)? = nil) {
     queue.async { [self] in
       stopping = true
+      // Already captured buffers were dispatched from this same serial queue.
+      // Signal completion behind them without waiting for hardware teardown.
+      if let drained { DispatchQueue.main.async { drained() } }
       observers.forEach { NotificationCenter.default.removeObserver($0) }
       observers.removeAll()
       session.stopRunning()

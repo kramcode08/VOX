@@ -85,6 +85,9 @@ final class Insertion {
   private let pid: pid_t
   private let app, element: AXUIElement
   private let caret: Int
+  private let window: CFTypeRef?
+  private let role, fieldID: String?
+  private var originalLength: Int?
   private var pending = ""
   private var submitted = false
   private var writing = false, cancelled = false
@@ -121,6 +124,9 @@ final class Insertion {
     guard range.length == 0 else {
       throw VoxError.problem("Deselect the text first. VOX won’t overwrite it.")
     }
+    window = attribute(field, kAXWindowAttribute)
+    fieldID = Self.fieldIdentifier(field)
+    role = attribute(field, kAXRoleAttribute) as? String
     element = field
     caret = range.location
     AXUIElementSetMessagingTimeout(field, 0.2)
@@ -133,8 +139,11 @@ final class Insertion {
     return true
   }
   func valid() -> Bool {
-    guard unchanged() else { return false }
-    return writing || (selection(element).map { $0.location == caret && $0.length == 0 } ?? false)
+    // After dispatch, only verify() owns the outcome. The session watchdog
+    // must not abort an in-progress edit on a transient focus change.
+    if writing { return !cancelled }
+    guard !cancelled, unchanged(), let range = selection(element) else { return false }
+    return range.location == caret && range.length == 0
   }
   func add(_ text: String) {
     guard !cancelled, !submitted else { return }
@@ -151,6 +160,7 @@ final class Insertion {
       fail("Cursor or focus changed. Nothing was pasted.")
       return
     }
+    originalLength = attribute(element, kAXNumberOfCharactersAttribute) as? Int
     let text = pending
     pending = ""
     complete = done
@@ -172,7 +182,9 @@ final class Insertion {
         event.setIntegerValueField(.eventSourceUserData, value: Shortcut.marker)
         event.postToPid(pid)
       }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) { self.verify(text, attempt: 0) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) {
+        self.verify(text, attempt: 0, until: .now() + 1.5)
+      }
       return
     }
     // If we cannot safely use the clipboard, try a single native edit only
@@ -194,7 +206,7 @@ final class Insertion {
       fail("This field refused the edit. Try TextEdit.")
       return
     }
-    verify(text, attempt: 0)
+    verify(text, attempt: 0, until: .now() + 1.5)
   }
   func cancel() {
     cancelled = true
@@ -218,47 +230,116 @@ final class Insertion {
     }
     return normalize(actual) == normalize(typed)
   }
-  private func verify(_ piece: String, attempt: Int) {
-    guard !cancelled else { return }
-    guard unchanged() else {
-      fail("Focus lost. Check the draft before trying again.")
+  private static func fieldIdentifier(_ field: AXUIElement) -> String? {
+    for key in ["AXDOMIdentifier", kAXIdentifierAttribute] {
+      if let value = attribute(field, key) as? String, !value.isEmpty {
+        return key + ":" + value
+      }
+    }
+    return nil
+  }
+
+  // A web editor may rebuild its accessibility object during paste. Only
+  // recognize a replacement in the original window, with the same role and ID.
+  // This code is read-only and never chooses a new insertion destination.
+  private func verificationField() -> AXUIElement? {
+    guard let field = focused(app),
+      attribute(field, kAXSubroleAttribute) as? String != "AXSecureTextField"
+    else { return nil }
+    if CFEqual(field, element) { return element }
+    guard let window, let id = fieldID, let role,
+      let currentWindow = attribute(field, kAXWindowAttribute), CFEqual(window, currentWindow),
+      role == attribute(field, kAXRoleAttribute) as? String,
+      Self.fieldIdentifier(field) == id
+    else { return nil }
+    return field
+  }
+
+  private func readback(_ field: AXUIElement, length: Int) -> String? {
+    var requested = CFRange(location: caret, length: length)
+    var actual: CFTypeRef?
+    guard let range = AXValueCreate(.cfRange, &requested),
+      AXUIElementCopyParameterizedAttributeValue(
+        field, kAXStringForRangeParameterizedAttribute as CFString, range, &actual) == .success
+    else { return nil }
+    return actual as? String
+  }
+
+  private func verified() {
+    if let pasteboard, !pasteboard.restore() {
+      fail("Couldn’t restore the clipboard. Check the draft.")
       return
     }
-    let current = selection(element)
-    let end = caret + piece.utf16.count
-    if let range = current, range.length == 0, range.location == end {
-      var r = CFRange(location: caret, length: piece.utf16.count)
-      var actual: CFTypeRef?
-      if let value = AXValueCreate(.cfRange, &r),
-        AXUIElementCopyParameterizedAttributeValue(
-          element, kAXStringForRangeParameterizedAttribute as CFString, value, &actual) == .success,
-        let readback = actual as? String, readback != piece,
-        !Self.equivalent(readback, piece)
-      {
-        fail("Editor changed the text. Check the draft before trying again.")
-        return
-      }
-      if let pasteboard {
-        guard pasteboard.restore() else {
-          fail("Couldn’t restore the clipboard. Dictation stopped.")
+    pasteboard = nil
+    let done = complete
+    complete = nil
+    done?()
+  }
+
+  // Only poll after the one edit has been sent. Missing focus or a short
+  // prefix can be an intermediate state while an app processes the paste.
+  private func verify(_ piece: String, attempt: Int, until: DispatchTime) {
+    guard !cancelled else { return }
+    guard AXIsProcessTrusted(), !IsSecureEventInputEnabled() else {
+      fail("Verification unavailable. Check the draft before trying again.")
+      return
+    }
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    if let front, front != pid {
+      fail("App changed after paste. Check the original draft.")
+      return
+    }
+    // Some editors dismiss the caret on paste. If it stays absent we can
+    // still prove delivery in the pinned control from BOTH the length change
+    // and the exact inserted range. Never inspect the contents of another field.
+    if attempt >= 2, front == pid, let originalLength, originalLength >= caret,
+      attribute(element, kAXSubroleAttribute) as? String != "AXSecureTextField",
+      let length = attribute(element, kAXNumberOfCharactersAttribute) as? Int,
+      length - originalLength == piece.utf16.count,
+      let actual = readback(element, length: piece.utf16.count),
+      actual == piece || Self.equivalent(actual, piece)
+    {
+      verified()
+      return
+    }
+    let expired = DispatchTime.now() >= until
+    if front == pid, let field = verificationField(), let range = selection(field),
+      range.length == 0
+    {
+      let advanced = range.location - caret
+      if advanced == piece.utf16.count {
+        if let actual = readback(field, length: advanced) {
+          if actual == piece || Self.equivalent(actual, piece) {
+            verified()
+            return
+          }
+          if expired {
+            fail("Editor changed the text. Check the draft.")
+            return
+          }
+        } else if CFEqual(field, element) {
+          verified()
           return
         }
-        self.pasteboard = nil
       }
-      let done = complete
-      complete = nil
-      done?()
-    } else if attempt < 32 {
-      DispatchQueue.main.asyncAfter(deadline: .now() + (attempt < 4 ? 0.01 : 0.04)) {
-        self.verify(piece, attempt: attempt + 1)
+      if expired {
+        if advanced == 0 {
+          fail("The cursor didn’t advance. Check the draft before trying again.")
+        } else if advanced > 0, advanced < piece.utf16.count,
+          let actual = readback(field, length: advanced), !actual.isEmpty, piece.hasPrefix(actual)
+        {
+          fail("Only part of the text appeared. Check the last words.")
+        } else {
+          fail("Couldn’t confirm the full paste. Check the draft.")
+        }
+        return
       }
-    } else {
-      pasteboard = nil
-      if let range = current, range.location == caret, range.length == 0 {
-        fail("The cursor didn’t advance. Check the draft before trying again.")
-      } else {
-        fail("Couldn’t confirm the last edit. Stopped to avoid repeating text.")
-      }
+    } else if expired {
+      fail("Editor unavailable after paste. Check the original draft.")
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + (attempt < 4 ? 0.012 : 0.045)) { [weak self] in
+      self?.verify(piece, attempt: attempt + 1, until: until)
     }
   }
 }

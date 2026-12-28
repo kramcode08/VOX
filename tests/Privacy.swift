@@ -3,6 +3,22 @@ import Foundation
 @main struct Privacy {
   static func main() throws {
     signal(SIGPIPE, SIG_IGN)
+    // An idle Capture exercises the shutdown barrier without opening the mic.
+    let capture = Capture(
+      receive: { _ in fatalError("Unexpected audio") },
+      failed: { _ in fatalError("Capture error") })
+    var drained = 0
+    DispatchQueue.main.async { drained = 1 }
+    capture.stop {
+      precondition(Thread.isMainThread && drained == 1)
+      drained += 1
+    }
+    let deadline = Date().addingTimeInterval(1)
+    while drained < 2 && Date() < deadline {
+      RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+    precondition(drained == 2)
+    print("Capture shutdown barrier ran after pending main-queue work")
     let invalid = URL(fileURLWithPath: "/dev/null")
     let exe = URL(fileURLWithPath: ".build/vox-asr")
     assert(!Model.all[0].valid(invalid))
