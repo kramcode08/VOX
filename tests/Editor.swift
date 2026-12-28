@@ -27,9 +27,19 @@ import Cocoa
     window.makeFirstResponder(single ? field : view)
     let range = NSRange(location: 5, length: CommandLine.arguments.contains("select") ? 2 : 0)
     if single { field.currentEditor()?.selectedRange = range } else { view.selectedRange = range }
-    let pipeline = CommandLine.arguments.contains("pipeline")
+    let list = CommandLine.arguments.contains("list")
+    let pipeline = CommandLine.arguments.contains("pipeline") || list
     DispatchQueue.main.asyncAfter(deadline: .now() + (pipeline ? 17 : 4)) {
       let final = single ? field.stringValue : view.string
+      if list {
+        let lines = final.lowercased().components(separatedBy: "\n")
+        let ok =
+          lines.count == 3 && lines[0].hasPrefix("left ") && lines[1].hasPrefix("1. ")
+          && lines[1].contains("dentist") && lines[2].hasPrefix("2. ") && lines[2].contains("email")
+          && lines[2].hasSuffix(" right")
+        print("List arrived on separate lines with surrounding text intact:", ok)
+        exit(ok ? 0 : 1)
+      }
       if pipeline {
         let words = final.lowercased()
         let ok =

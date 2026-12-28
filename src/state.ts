@@ -17,6 +17,7 @@ export type Prefs = {
   complete: boolean;
   background: boolean;
   hud: boolean;
+  automaticLists?: boolean;
   sound: boolean;
   theme: string;
   primary: string;
@@ -36,6 +37,7 @@ export type State = {
   tap: boolean;
   devices: { id: string; name: string }[];
   testing: boolean;
+  positioning: boolean;
   testResult: string;
   ready: string[];
   loading: boolean;

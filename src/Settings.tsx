@@ -209,9 +209,28 @@ export function Settings({
             <section>
               {switcher(
                 "hud",
-                "Floating widget",
-                "Show live words and the input waveform. The menu bar mic stays visible during capture.",
+                "Recording bar",
+                "Drag the bar while dictating. Hover over it to see live words.",
               )}
+              <Row
+                title="Bar position"
+                detail={
+                  s.positioning
+                    ? "Drag the floating bar to any screen. Your position saves automatically."
+                    : "Move the bar without turning on your microphone."
+                }
+              >
+                <button disabled={s.busy} onClick={() => send("resetBar")}>
+                  Reset
+                </button>
+                <button
+                  disabled={s.busy}
+                  className={s.positioning ? "primary" : ""}
+                  onClick={() => send("positionBar")}
+                >
+                  {s.positioning ? "Done" : "Move bar"}
+                </button>
+              </Row>
               {switcher(
                 "sound",
                 "Sound feedback",
@@ -246,11 +265,22 @@ export function Settings({
                   change={(mode) => save({ mode })}
                 />
               </Row>
+              <Row
+                title="Spoken lists"
+                detail="Say “Two things, one call Sam, two send the file” to type two numbered lines."
+              >
+                <Toggle
+                  label="Spoken lists"
+                  on={p.automaticLists ?? true}
+                  change={() =>
+                    save({ automaticLists: !(p.automaticLists ?? true) })
+                  }
+                />
+              </Row>
             </section>
             <p className="hint">
-              Styles use local rules. Raw applies your dictionary without
-              additional editing. Earlier words already typed are never
-              rewritten.
+              Lists work in every style, including Raw. Use a multiline field.
+              Previously typed words are never rewritten.
             </p>
           </>
         );
@@ -284,7 +314,7 @@ export function Settings({
             <section>
               <Row
                 icon={AudioLines}
-                title="VOX 0.1.1"
+                title="VOX 0.1.2"
                 detail="Apple Silicon · macOS 14 or later"
               />
               <Row

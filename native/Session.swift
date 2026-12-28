@@ -30,6 +30,7 @@ final class Session {
       let worker = try Recognizer(
         model: prefs.selected.location, language: prefs.locale, hints: prefs.hints)
       let pipe = Stream(worker)
+      pipe.automaticLists = prefs.automaticLists ?? true
       pipe.format = Writing(prefs).apply
       stream = pipe
       pipe.insert = { [weak self] piece in self?.target?.add(piece) }
@@ -82,7 +83,7 @@ final class Session {
           intent == .meter ? "Mic test" : "Listening",
           intent == .dictate
             ? prefs.language + "  ·  " + prefs.cancel + " to cancel"
-            : "Private test • No text inserted", active: true)
+            : "Private test • No text inserted", active: true, expanded: intent == .practice)
       }
     }
     if lastAudio.timeIntervalSince(lastPaint) > 0.033 {

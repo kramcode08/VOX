@@ -109,7 +109,9 @@ final class Controller {
       }
     case .up:
       if shortcutSession && prefs.behavior == "Hold" { session?.release() }
-    case .cancel: cancel()
+    case .cancel:
+      if hud.positioning { hud.close() }
+      cancel()
     case .typing:
       if session?.intent == .dictate { cancel() }
     case .lost: break
@@ -126,6 +128,7 @@ final class Controller {
   private func begin(_ intent: Session.Intent, byKey: Bool = false) {
     guard session == nil else { return }
     testing = false
+    if hud.positioning { hud.close() }
     message = ""
     guard micStatus == "Allowed" else {
       requestMic()
@@ -181,7 +184,13 @@ final class Controller {
     let action = request["action"] as? String ?? ""
     switch action {
     case "launch": return launch()
+    case "positionBar":
+      if session == nil { hud.togglePositioning() }
+    case "resetBar":
+      hud.resetPosition()
+      if session == nil && !hud.positioning { hud.togglePositioning() }
     case "close":
+      if hud.positioning { hud.close() }
       testing = false
       if session?.intent != .dictate { cancel() }
       return ""
@@ -251,7 +260,7 @@ final class Controller {
     let state: [String: Any] = [
       "prefs": (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs))) ?? [:],
       "mic": micStatus, "ax": AXIsProcessTrusted(), "tap": keys.active, "devices": devices,
-      "testing": testing,
+      "testing": testing, "positioning": hud.positioning,
       "testResult": testResult, "ready": Array(models.ready), "loading": models.loading,
       "progress": models.progress, "modelStatus": models.status, "message": message,
       "navigate": navigate,

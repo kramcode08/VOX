@@ -1,5 +1,14 @@
 # VOX engineering log and test report
 
+## 0.1.2 · Spoken lists and movable recording bar
+
+- Tested digits, words, common Hinglish cues, ordinal markers, conjunctions, natural quantities, normal sentences, revised hypotheses, cuts after each word, and separate speech segments. The formatter runs after overlap reconciliation. It never erases committed text.
+- The short synthetic list produced the correct three lines, but did not commit words before the end on one run. The longer two-item fixture produced progressive output in a separate AppKit text view. Verified numbered line breaks, both key nouns, and intact surrounding text with the packaged Turbo worker in Professional mode. No microphone was used.
+- Native component tests called the bar view’s own mouse handlers, recreated the HUD using saved defaults, reset it, and checked that the frontmost application did not change. Screen geometry tests covered negative coordinates, bounds and display size changes. These are not a physical mouse or external monitor test.
+- Checked keyboard event transitions, five writing modes, silence, cancellation, decoder failure, white noise and rolling windows. The 11-second English fixture committed the first word at 2.0 seconds and ended with 22 words.
+- The installed app showed all three permissions enabled. Confirmed Spoken lists and Recording bar were on. Move bar switched to Done without starting a microphone test.
+- ZIP SHA-256 `b621cb395da279239b06806b0a04ec3e3b884bac92db56b97da9360fd74504f1`.
+
 ## 0.1.1 · Roman-script update
 
 The installed version offers Hinglish and English only. The old automatic language token allowed mid-session script changes. Both modes now select English transcription with no translation. Hinglish adds a Roman prompt. Local transliteration runs before stable-prefix comparison and after optional dictionary substitution.

@@ -62,6 +62,7 @@ export function App() {
   const send: Send = (id) => void run(id);
   const props = { s, save, send };
   const leave = () => {
+    if (s.positioning) send("positionBar");
     if (s.testing) send("test");
     if (s.busy) send("cancel");
   };

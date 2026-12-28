@@ -1,4 +1,4 @@
-# VOX 0.1.1
+# VOX 0.1.2
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -20,6 +20,16 @@ A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed 
 6. In an empty TextEdit document, place the caret without selecting any text. Hold Fn, speak a full sentence, release, then wait for the brief completion indicator before typing. Press Escape to cancel pending work. Words already inserted remain in the editor. A separate menu bar action starts or stops dictation without a shortcut. A continuous session ends after 10 minutes.
 
 Closing the settings window leaves the waveform menu item running. If the menu bar is crowded, launch VOX again to show the window. **General** controls login registration, background launch, floating captions, sounds, and appearance. For a different microphone, use **Language** before starting another session. VOX uses the system default at session start unless a device was selected.
+
+## Moving the recording bar
+
+In **General → Bar position**, click **Move bar**. Drag the small floating pill anywhere on a display and release it to save the position. Click **Done** when finished. This preview does not start your microphone. **Reset** returns to the bottom center of the display. During real dictation you can drag the 104 × 28 point waveform directly, or hover to reveal the latest words. The orange dot means that audio is arriving. The position is stored separately in `BarPlacement.v1`, relative to the usable display area. If a display is unavailable, the bar falls back to an available display.
+
+## Dictating numbered lists
+
+**Transcription → Spoken lists** is on by default, including in Raw and Professional. In a multiline editor, hold the shortcut through the whole list. Try saying “There are two things. Number one, call the dentist. Number two, send the email.” A count and a cue such as things, points, steps or tasks followed by ordered markers produces a heading and one numbered line per item. The formatter also accepts first and second, digits, and common Roman Hinglish cues like “do cheezein hain, ek … aur do …”. Ordinary numbers outside a list stay inline.
+
+List formatting follows the stable speech tokens. Short pauses are fine. Releasing Fn ends the list. In a list, a quantity can sound like the next item number. Saying “number two” clearly helps. Disable Spoken lists for literal text. VOX inserts newline characters without pressing a Return key. An editor that blocks multiline edits or changes the content may stop insertion.
 
 ## Speech and insertion
 
@@ -54,6 +64,8 @@ After building, supply the verified Turbo model path. The two desktop tests use 
 bash scripts/test.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 bash tests/editor.sh
 bash tests/pipeline.sh /path/to/ggml-large-v3-turbo-q8_0.bin
+# Optional local voice fixture, needs ffmpeg and the macOS 22.05 kHz en-US voice
+bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 ```
 
 See the [implementation plan](docs/PLAN.md), [milestone and QA log](docs/QA.md), and [manual acceptance checklist](docs/ACCEPTANCE.md). Open source notices are included in the app's Resources directory.

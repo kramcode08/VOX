@@ -6,6 +6,7 @@ struct Preferences: Codable {
   var theme = "Dark", primary = "Fn", alternate = "Right Option", cancel = "Escape",
     behavior = "Hold"
   var language = "Hinglish", model = "base", device = "", mode = "Raw"
+  var automaticLists: Bool? = true
   var dictionary = [Entry]()
   static var current: Preferences {
     guard let data = UserDefaults.standard.data(forKey: "Preferences.v1"),

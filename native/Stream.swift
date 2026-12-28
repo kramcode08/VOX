@@ -7,6 +7,7 @@ struct Agreement {
   private var committed = [String]()
   private var overlap = [String]()
   private var separated = false
+  private(set) var provisional = ""
   private func key(_ word: String) -> String {
     let v = word.lowercased().trimmingCharacters(in: .punctuationCharacters)
     return v.isEmpty ? word : v
@@ -49,6 +50,7 @@ struct Agreement {
       separated = true
       committed = Array(words.prefix(end))
     }
+    provisional = final ? "" : words.dropFirst(max(start, end)).joined(separator: " ")
     if final {
       overlap = rolling ? Array(all.suffix(10)) : []
       committed.removeAll()
@@ -65,6 +67,15 @@ final class Stream {
   var finish: (String?) -> Void = { _ in }
   var format: (String) -> String = { $0 }
   private var agreement = Agreement()
+  var automaticLists = true
+  private var lists = SpokenList()
+  private var previewTail = ""
+  private func deliver(_ text: String) {
+    if text.isEmpty || cancelled { return }
+    didType = true
+    previewTail = String((previewTail + text).suffix(150))
+    insert(text)
+  }
   private var samples = [Float]()
   private var inFlight = false, released = false, cancelled = false
   private var last = 0, voicedUntil = 0, voiceSamples = 0
@@ -110,6 +121,8 @@ final class Stream {
     worker.stop()
     samples.removeAll()
     agreement = Agreement()
+    lists = SpokenList()
+    previewTail = ""
     preview("")
     insert = { _ in }
     finish = { _ in }
@@ -123,7 +136,8 @@ final class Stream {
     let final = released || pause || rolling
     guard voiceSamples >= 1280 else {
       if released {
-        finish(didType ? nil : "No speech detected.")
+        if automaticLists { deliver(lists.consume("", end: true)) }
+        if !cancelled { finish(didType ? nil : "No speech detected.") }
       } else if pause {
         samples.removeAll()
         last = 0
@@ -161,12 +175,16 @@ final class Stream {
         return
       }
       let text = self.format(output.trimmingCharacters(in: .whitespacesAndNewlines))
-      self.preview(text)
-      let addition = self.agreement.advance(text, final: final, rolling: rolling)
-      if !addition.isEmpty {
-        self.didType = true
-        self.insert(addition)
-      }
+      let stable = self.agreement.advance(text, final: final, rolling: rolling)
+      self.deliver(self.automaticLists ? self.lists.consume(stable) : stable)
+      guard !self.cancelled else { return }
+      // Render tentative words with a copy. Only stable tokens change the parser.
+      var draft = self.lists
+      let pending = self.agreement.provisional
+      let suffix =
+        self.automaticLists
+        ? draft.consume(pending, end: true) : (pending.isEmpty ? "" : " " + pending)
+      self.preview(self.previewTail + suffix)
       self.pump()
     }
   }
