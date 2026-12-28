@@ -5,13 +5,17 @@ struct Preferences: Codable {
   var complete = false, background = true, hud = true, sound = false
   var theme = "Dark", primary = "Fn", alternate = "Right Option", cancel = "Escape",
     behavior = "Hold"
-  var language = "Auto", model = "base", device = "", mode = "Raw"
+  var language = "Hinglish", model = "base", device = "", mode = "Raw"
   var dictionary = [Entry]()
   static var current: Preferences {
     guard let data = UserDefaults.standard.data(forKey: "Preferences.v1"),
-      let p = try? JSONDecoder().decode(Self.self, from: data), p.valid
+      var p = try? JSONDecoder().decode(Self.self, from: data)
     else { return Self() }
-    return p
+    if p.language == "Auto" || p.language == "Hindi" {
+      p.language = "Hinglish"
+      if p.valid { p.store() }
+    }
+    return p.valid ? p : Self()
   }
   var valid: Bool {
     let chords = Binding.mods.keys.flatMap { prefix in Binding.letters.keys.map { prefix + $0 } }
@@ -19,7 +23,7 @@ struct Preferences: Codable {
     return allowed.contains(primary) && (allowed + ["Off"]).contains(alternate)
       && (chords + ["Escape"]).contains(cancel)
       && Set([primary, alternate, cancel]).count == 3 && ["Hold", "Toggle"].contains(behavior)
-      && ["Auto", "English", "Hindi", "Hinglish"].contains(language)
+      && ["English", "Hinglish"].contains(language)
       && ["Dark", "Light", "System"].contains(theme)
       && ["Raw", "Clean", "Professional", "Casual", "Developer"].contains(mode)
       && Model.all.contains { $0.id == model } && device.count < 512
@@ -34,10 +38,14 @@ struct Preferences: Codable {
     }
   }
   var selected: Model { Model.all.first { $0.id == model } ?? Model.all[1] }
-  var locale: String { language == "Hindi" ? "hi" : language == "English" ? "en" : "auto" }
+  // Pin the transcription token in both modes. Auto detection can switch
+  // the output script between two windows from the same session.
+  var locale: String { "en" }
   var hints: String {
-    var terms = dictionary.map { $0.written }
-    if language == "Hinglish" { terms.insert("Hindi, English, Hinglish, हिंदी", at: 0) }
+    var terms = dictionary.map { RomanText.convert($0.written) }
+    if language == "Hinglish" {
+      terms.insert("Kal milte hain, let's finish the project. Haan, mujhe samajh aa gaya.", at: 0)
+    }
     if mode == "Developer" {
       terms.insert("TypeScript, React, Python, SQL, JavaScript, Node.js", at: 0)
     }

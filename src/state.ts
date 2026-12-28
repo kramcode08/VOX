@@ -23,7 +23,7 @@ export type Prefs = {
   alternate: string;
   cancel: string;
   behavior: string;
-  language: string;
+  language: "English" | "Hinglish";
   model: string;
   device: string;
   mode: string;

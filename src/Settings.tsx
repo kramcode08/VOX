@@ -227,8 +227,8 @@ export function Settings({
           <>
             <Language {...props} />
             <p className="hint">
-              Hinglish adds Hindi and English vocabulary hints to Auto. Mixed
-              speech may use Latin or Devanagari script. Translation is off.
+              Choose Hinglish for mixed speech like “Kal meeting kab hai?” or
+              English for English-only dictation. Translation is off.
             </p>
             <MicPanel {...props} />
           </>
@@ -284,7 +284,7 @@ export function Settings({
             <section>
               <Row
                 icon={AudioLines}
-                title="VOX 0.1.0"
+                title="VOX 0.1.1"
                 detail="Apple Silicon · macOS 14 or later"
               />
               <Row

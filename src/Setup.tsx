@@ -214,15 +214,14 @@ export function Shortcuts({
 export function Language({ s, save }: Panel) {
   return (
     <section>
-      <Row
-        title="Spoken language"
-        detail="Auto detects the dominant language in each window."
-      >
+      <Row title="Spoken language" detail="Both modes type in Roman letters.">
         <Select
           label="Spoken language"
           value={s.prefs.language}
-          options={["Auto", "English", "Hindi", "Hinglish"]}
-          change={(language) => save({ language })}
+          options={["Hinglish", "English"]}
+          change={(language) =>
+            save({ language: language === "English" ? "English" : "Hinglish" })
+          }
         />
       </Row>
     </section>

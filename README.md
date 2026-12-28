@@ -1,4 +1,4 @@
-# VOX 0.1.0
+# VOX 0.1.1
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -23,7 +23,7 @@ Closing the settings window leaves the waveform menu item running. If the menu b
 
 ## Speech and insertion
 
-The default Raw mode retains the model's wording and punctuation, normalizes whitespace, and applies your optional dictionary. Auto uses multilingual decoding. Hindi selects Hindi, English selects English, and Hinglish supplies a mixed-language prompt with automatic detection. Translation is disabled. Script choice and recognition quality can vary. A dictionary entry can supply a vocabulary hint or an exact phrase replacement. Professional, Casual, Clean, and Developer use limited local text rules. They cannot perform general AI rewriting, code generation, or guaranteed spelling correction.
+The default Raw mode retains the model's wording and punctuation, normalizes whitespace, and applies your optional dictionary. **Hinglish** (default) and **English** are the only language choices. Both use the English transcription token with translation disabled. Hinglish adds a mixed-language Roman-script prompt. The local formatter romanizes any remaining Devanagari before preview and insertion, including dictionary edits. Hindi speech can still be recognized as Romanized words. VOX does not reject speech based on language. Spelling and word recognition can vary. Previous Auto or Hindi settings migrate to Hinglish. A dictionary entry can supply a vocabulary hint or an exact phrase replacement. Professional, Casual, Clean, and Developer use limited local text rules. They cannot perform general AI rewriting, code generation, or guaranteed spelling correction.
 
 The worker decodes growing windows at roughly 800 ms of new audio per request when it keeps up. Consecutive results must agree before a prefix is typed. Pauses and release flush the remaining suffix. Long windows roll at 12 seconds with 1.5 seconds of overlap. The model may still revise a committed word or disagree at a boundary. VOX does not backspace previously typed text. Early latency depends on model startup, audio, and hardware.
 

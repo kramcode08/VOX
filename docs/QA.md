@@ -1,5 +1,17 @@
 # VOX engineering log and test report
 
+## 0.1.1 · Roman-script update
+
+The installed version offers Hinglish and English only. The old automatic language token allowed mid-session script changes. Both modes now select English transcription with no translation. Hinglish adds a Roman prompt. Local transliteration runs before stable-prefix comparison and after optional dictionary substitution.
+
+- Passed all five styles in each language, legacy selection rejection, Romanization of Devanagari numbers, mixed text, dictionary output, Latin names and emoji preservation.
+- Re-ran the shortcut, privacy, failure, noise, boundary, decoder and paced streaming tests. The 11-second public English fixture committed its first word at 2.0 seconds of input and finished with 22 words.
+- Five synthetic phrases using the macOS Lekha voice passed through the installed worker and verified Turbo model with the Hinglish prompt. All five returned Roman text. Mixed-language spelling and word errors occurred. This was not a live microphone or physical key test.
+- Verified the installed VOX language screen showed Hinglish, and the app reported microphone, Accessibility and shortcut access enabled. Only one app bundle was indexed.
+- ZIP SHA-256 `5afe6ff706dec3be84295653df7b05e8200f6c1f029fb4c313c92dc9713efeb0`.
+
+## Original 0.1.0 build results
+
 Build 0.1.0 • Apple Silicon • 16 GB RAM • macOS 27.2.1 • Swift 6.3.3 • Rust 1.101.0 • Node 26.9.0
 
 **Status — local test build.** Hardware and third-party application acceptance remain open. No live microphone or physical Fn testing was performed, by request. A prior local multilingual Turbo model matched the published SHA-256 before use. No speech model is packaged or auto-installed.

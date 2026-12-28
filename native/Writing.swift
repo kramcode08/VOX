@@ -40,7 +40,9 @@ struct Writing {
         "open brace": "{", "close brace": "}", "semicolon": ";", "underscore": "_",
       ]
     }
-    for entry in prefs.dictionary { terms[entry.spoken.lowercased()] = entry.written }
+    for entry in prefs.dictionary {
+      terms[RomanText.convert(entry.spoken).lowercased()] = RomanText.convert(entry.written)
+    }
     if !terms.isEmpty {
       let options = terms.keys.sorted { $0.count > $1.count }.map(
         NSRegularExpression.escapedPattern
@@ -51,7 +53,7 @@ struct Writing {
     }
   }
   func apply(_ input: String) -> String {
-    var out = input
+    var out = RomanText.convert(input)
     for (regex, replacement) in replacements {
       out = regex.stringByReplacingMatches(
         in: out, range: NSRange(out.startIndex..., in: out), withTemplate: replacement)
@@ -74,6 +76,6 @@ struct Writing {
       out = first.uppercased() + out.dropFirst()
       if out.last?.isLetter == true { out += out.hasPrefix("Could you") ? "?" : "." }
     }
-    return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    return RomanText.convert(out).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }

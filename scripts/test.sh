@@ -5,7 +5,7 @@ model="${1:?Pass a path to a verified multilingual ggml-large-v3-turbo-q8_0.bin}
 swiftc -typecheck native/*.swift
 swiftc native/Shortcut.swift tests/Keys.swift -o .build/keys
 .build/keys
-swiftc native/{Writing,Models,Shortcut,Preferences}.swift tests/Styles.swift -o .build/styles
+swiftc native/{Writing,Models,Shortcut,Preferences,RomanText}.swift tests/Styles.swift -o .build/styles
 .build/styles
 swiftc native/{Capture,Models,Stream,Recognizer}.swift tests/Privacy.swift -o .build/privacy
 .build/privacy "$model"

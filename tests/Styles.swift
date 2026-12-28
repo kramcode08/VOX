@@ -4,7 +4,31 @@ import Foundation
   static func main() {
     var p = Preferences()
     let sentence = "Kal मेरा college presentation hai."
-    assert(Writing(p).apply(sentence) == sentence)
+    assert(p.language == "Hinglish" && p.locale == "en")
+    assert(Writing(p).apply(sentence) == "Kal mera college presentation hai.")
+    for language in ["English", "Hinglish"] {
+      p.language = language
+      assert(p.valid && p.locale == "en")
+      assert(RomanText.convert(p.hints) == p.hints)
+      for mode in ["Raw", "Clean", "Professional", "Casual", "Developer"] {
+        p.mode = mode
+        let result = Writing(p).apply("मुझे कल के असाइनमेंट के लिए एक पाइथन प्रोग्राम बनाना है।")
+        assert(
+          result.lowercased() == "mujhe kal ke assignment ke liye ek python program banana hai.")
+        assert(Writing(p).apply("Kal मिलते हैं, ठीक है?") == "Kal milte hain, theek hai?")
+      }
+    }
+    assert(RomanText.convert("Meeting २ बजे है।") == "Meeting 2 baje hai.")
+    assert(RomanText.convert("English foo_bar ➡️ café 👩‍💻") == "English foo_bar ➡️ café 👩‍💻")
+    assert(RomanText.convert("क्या तुम मेरी बात समझ रहे हो?") == "kya tum meri baat samajh rahe ho?")
+    p.mode = "Raw"
+    p.dictionary = [Entry(spoken: "friend", written: "दोस्त")]
+    assert(Writing(p).apply("friend") == "dost")
+    p.language = "Hindi"
+    assert(!p.valid)
+    p.language = "Auto"
+    assert(!p.valid)
+    p.language = "Hinglish"
     p.dictionary = [
       Entry(spoken: "vocks", written: "VOX"), Entry(spoken: "a plus", written: "A+$1"),
     ]
