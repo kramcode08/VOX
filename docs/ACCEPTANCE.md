@@ -1,0 +1,26 @@
+# Hands-on acceptance checklist
+
+These checks remain open. Use a disposable document and non-sensitive test phrases. Keep the microphone off outside explicit tests. Do not send test messages.
+
+## Setup and accessibility
+
+- [ ] Launch the delivered app from Applications. Approve microphone, Accessibility and any necessary Input Monitoring requests. Confirm that each status reflects macOS. Try denying access first and confirm the corresponding feature remains unavailable.
+- [ ] Use Shortcut → Test shortcut. Press, hold and release Fn. Check both edges. Try Right Option, Right Command, a custom combination, and a conflicting shortcut. Check the configured cancel binding and toggle behavior.
+- [ ] Verify model import and a separate requested download. Cancel one download. Test insufficient space, offline failure and an incorrect model. Check a verified model survives a restart.
+- [ ] Test the microphone input, then preview one sentence. Check the waveform, caption and macOS recording indicator only while capture is active. Test the sound and widget toggles.
+- [ ] Verify a login item on the installed copy. Relaunch after signing out and confirm the chosen startup behavior. Reopen from Finder and menu bar.
+
+## Live dictation
+
+- [ ] In TextEdit, place the caret between two known words with no selection. Hold the shortcut and speak for 8–12 seconds. Confirm progressive typing during speech, correct spacing at your chosen position, unchanged surrounding text, widget focus behavior, and the final suffix on release.
+- [ ] Repeat with a short phrase, quiet speech, long pauses, room noise and several minutes of continuous speech. Check recognition around 12-second boundaries and release. Repeat rapidly without waiting, then with a pause for finalization.
+- [ ] Run the same checks in a browser text area, WhatsApp draft, Telegram, Gmail draft, Google Docs, Notion, VS Code, Cursor, Discord and Slack. Record app version, field type, observed latency, missing or repeated words, and any refusal. Custom editors that expose no caret should fail explicitly.
+- [ ] Test English, Hindi, and mixed-language sentences with proper nouns, numbers, and technical terms. Verify no translation was requested. Inspect script choice, vocabulary hints, and formatting in each mode.
+- [ ] Try a non-empty selection, a secure field and a read-only control. No selected text should be overwritten. Switch windows or move the cursor during speech. Confirm no new input lands in the second location.
+- [ ] Press Escape mid-phrase and during finalization. Verify that committed text remains and no pending suffix appears. Check losing the input device, changing the default mic, interrupted Bluetooth, sleep, app termination, and restarting the worker.
+
+## Privacy
+
+- [ ] With a model installed and network disconnected, run live dictation. Independently monitor connections with the network enabled to check that no audio or transcript leaves VOX.
+- [ ] Use a unique, harmless test phrase. Inspect VOX's preference domain, Application Support directory, cache, app logs and the restarted UI for that phrase or an audio file. Exclude the receiving editor from VOX storage checks. Confirm that the original clipboard remains intact.
+- [ ] Record a result per environment. Do not infer compatibility for untested editors, systems or devices.

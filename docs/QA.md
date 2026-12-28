@@ -1,0 +1,43 @@
+# VOX engineering log and test report
+
+Build 0.1.0 • Apple Silicon • 16 GB RAM • macOS 27.2.1 • Swift 6.3.3 • Rust 1.101.0 • Node 26.9.0
+
+**Status — local test build.** Hardware and third-party application acceptance remain open. No live microphone or physical Fn testing was performed, by request. A prior local multilingual Turbo model matched the published SHA-256 before use. No speech model is packaged or auto-installed.
+
+## Milestone checklist
+
+| Stage | Implemented and exercised | Remaining evidence or limitation |
+| --- | --- | --- |
+| 1. Foundation | Tauri 2, typed React, native AVFoundation capture, Metal whisper.cpp 1.9.5 worker. Built all components and recognized the upstream JFK fixture. | Capture compiled. Live input, permission prompts, device formats and Bluetooth behavior unverified. |
+| 2. Push to talk | Passive event tap, flags and key-up handling, release watchdog, configurable actions, tray. Regression tests covered Fn flag transitions, repeats, Right Option, a custom chord, Escape and conflicting bindings. | Tests supplied event metadata to the handler. Hardware delivery, system conflicts, right Command delivery and a real background hold remain open. |
+| 3. Live recognition | Bounded, serial window decoding, stable prefixes, pause and release flush, overlap reconciliation. Paced real speech appeared progressively. Short, silent, noise and rolling-window fixtures exercised. | Chunked recognition can misrecognize or duplicate words at boundaries. Extended sessions, competing GPU workloads and spontaneous speech need trials. |
+| 4. Global typing | External AppKit text view and single-line field received English and Hindi between existing words. Multiline text was verified. Selected text was refused. Packaged worker fed a separate editor during playback, retaining focus and surrounding text. | The controls were disposable test programs. Third-party apps, secure controls, focus switching during a write and forced Unicode fallback were not individually certified. |
+| 5. Privacy and resilience | Invalid checksum, unavailable decoder, silent input and cancelling with work pending passed. Reviewed storage, network, log and IPC paths. Restart showed persisted settings. No history UI. | No system-wide packet capture, forensic disk test or live device fault injection. Cannot guarantee RAM erasure. |
+| 6. Language | Five writing styles, preferred spellings, Unicode and mixed Hindi/English text fixtures passed. Pinned English, Hindi or automatic multilingual decoding with optional Hinglish hints. | Text-rule tests do not establish speech accuracy. Hindi and Hinglish audio remain untested. Styles are rules, with no generative rewrite service. |
+| 7. Product | Inspected onboarding, navigated all eight pages, closed/reopened the window, relaunched in background, opened Settings and quit from the menu. Verified native HUD during audio playback. Both binaries target macOS 14.0. Verified the app and re-extracted ZIP with codesign. | Ad hoc local signature only. Login registration, TCC grants, production model downloads/import, real mic indicator and notarization untested. |
+
+## Measurements and fixes
+
+The recording was whisper.cpp's public 16 kHz mono JFK fixture, played through a paced input harness without the microphone. Model was ggml-large-v3-turbo-q8_0.bin. The final paced run first committed at 2.0 seconds of supplied audio and finished with 22 words. The harness asserted both key clauses and exactly two occurrences of “country”. It does not measure word error rate. The final external editor run separately confirmed progressive delivery, unchanged focus and preservation of neighboring text.
+
+| Input to one worker | Final benchmark wall time |
+| --- | ---: |
+| First two seconds, including startup | 1,208 ms |
+| Four seconds | 520 ms |
+| Six seconds | 572 ms |
+| Eight seconds | 545 ms |
+| Ten seconds | 543 ms |
+| Whole recording, about 11 seconds | 534 ms |
+
+The first cold run took 6,052 ms and a repeat took 887 ms for the initial request. Startup depends heavily on caching and Metal initialization. Timings are individual measurements on one machine and exclude real microphone startup.
+
+- The 1.25-second excerpt returned three words. A repeated recording of about 22 seconds crossed the 12-second window boundary and produced 44 words with four instances of “country”. The longer fixture was supplied in a batch for boundary testing.
+- Four seconds of deterministic white noise initially produced one word. Added energy and zero-crossing checks in short frames. The same fixture now produces none. This heuristic can reject quiet speech and may admit other noise.
+- With a crowded menu bar, the accessory menu could be unavailable to the Accessibility inspector immediately after a background launch. It became accessible with another app active. Added explicit reopen handling. Launching VOX again showed the existing window.
+- The packaged app was launched again with test preferences cleared. Welcome appeared. Its menu reported that the shortcut was unavailable and microphone permission had not been requested. Close, Open VOX and Quit VOX succeeded. The app was left closed for installation.
+
+## Reproducible checks
+
+The final run built the TypeScript frontend, Swift and Rust bridge, and C++ worker. The suites in scripts/test.sh, tests/editor.sh and tests/pipeline.sh completed using the local Turbo model. The last pipeline run used the executable inside the release app. The SHA-256 of the delivered ZIP is `99671857a9e14d30d6f360b89f61c91848e59813ef87021994da8864d87e88c7`.
+
+See [acceptance checklist](ACCEPTANCE.md) for the remaining live work.

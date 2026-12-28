@@ -1,0 +1,59 @@
+# VOX 0.1.0
+
+A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
+
+## First use
+
+1. Move **VOX.app** to Applications before granting permissions. Open it. macOS 14+ on Apple Silicon is the deployment target. Only macOS 27.2.1 was used for this build. The app is ad hoc signed, without an Apple Developer ID or notarization. An internet-distributed copy may be blocked by Gatekeeper. The original local bundle and the source build are the intended ways to run this version.
+2. Go through **Permissions**. Microphone enables the live audio input. Accessibility lets VOX verify and edit the active selection. Input Monitoring may be needed for the global key listener. Check **System Settings → Privacy & Security** and restart VOX if necessary. After rebuilding or moving the app, macOS may ask for access again.
+3. Under **System Settings → Keyboard**, set the Globe action to **Do Nothing**. Check for other dictation utilities bound to the same key. In **Shortcut**, start the test, hold Fn and release it. Check for both transitions. End the test. If your keyboard handles Fn internally, try Right Option or Right Command. A custom modifier pair and letter or Space also works with keyboards that expose those events. The listener is passive, so selected keys can still activate other commands. Custom letters refer to physical US key positions.
+4. Under **Speech model**, pick a model and explicitly download or import its official ggml file. Import creates a verified copy in Application Support. VOX does not bundle weights or download any on launch. If you already have `ggml-large-v3-turbo-q8_0.bin`, choose **Turbo → Import** and select it. The **Ready** badge means its size and SHA-256 matched the pinned [whisper.cpp model registry](https://huggingface.co/ggerganov/whisper.cpp). Use about twice the listed space during installation.
+
+| Model | File size | Intended use |
+| --- | ---: | --- |
+| Tiny | 78 MB | Low latency, lower accuracy |
+| Base | 148 MB | Lightweight default |
+| Small | 488 MB | More capacity for varied speech |
+| Turbo Q8 | 874 MB | Multilingual candidate used for the English tests |
+
+5. Use **Sound check** and **Try VOX**. Both are optional, end after 20 seconds, and do not type into other apps. Watch the native floating preview. Choose **Finish setup** to enable dictation outside VOX.
+6. In an empty TextEdit document, place the caret without selecting any text. Hold Fn, speak a full sentence, release, then wait for the brief completion indicator before typing. Press Escape to cancel pending work. Words already inserted remain in the editor. A separate menu bar action starts or stops dictation without a shortcut. A continuous session ends after 10 minutes.
+
+Closing the settings window leaves the waveform menu item running. If the menu bar is crowded, launch VOX again to show the window. **General** controls login registration, background launch, floating captions, sounds, and appearance. For a different microphone, use **Language** before starting another session. VOX uses the system default at session start unless a device was selected.
+
+## Speech and insertion
+
+The default Raw mode retains the model's wording and punctuation, normalizes whitespace, and applies your optional dictionary. Auto uses multilingual decoding. Hindi selects Hindi, English selects English, and Hinglish supplies a mixed-language prompt with automatic detection. Translation is disabled. Script choice and recognition quality can vary. A dictionary entry can supply a vocabulary hint or an exact phrase replacement. Professional, Casual, Clean, and Developer use limited local text rules. They cannot perform general AI rewriting, code generation, or guaranteed spelling correction.
+
+The worker decodes growing windows at roughly 800 ms of new audio per request when it keeps up. Consecutive results must agree before a prefix is typed. Pauses and release flush the remaining suffix. Long windows roll at 12 seconds with 1.5 seconds of overlap. The model may still revise a committed word or disagree at a boundary. VOX does not backspace previously typed text. Early latency depends on model startup, audio, and hardware.
+
+VOX checks the app, focused AX element, secure input state and an empty UTF-16 caret. It probes whether the editor permits writing AXSelectedText and otherwise attempts a targeted Unicode event. It checks caret motion and, where supported, the inserted range. It never pastes or replaces the whole document. An unverifiable edit stops the session without retry. Check your last words if an editor autoformats them. Apps without an accessible caret, password fields, and some custom web canvases cannot be used safely. Switching focus or typing can cancel dictation.
+
+## Privacy
+
+AVFoundation feeds memory buffers to a local process over anonymous pipes. Audio and live text remain outside the webview. No audio files, saved transcripts, dictation log, clipboard backup, telemetry, account, or transcription service are used. Stopping a session discards app references and ends the model process. This cannot guarantee forensic erasure from RAM, swap, diagnostics or other software. The target application controls any text it receives, including its own autosave, sync and undo history.
+
+UserDefaults domain `app.vox.localdictation` holds preferences and dictionary entries in `Preferences.v1`. The app checks for models in `~/Library/Application Support/VOX/Models/`. A requested download contacts Hugging Face and its storage providers and can use a temporary download file. macOS and WebKit may keep routine application metadata. No dictation is submitted to the model host. To remove VOX, disable Launch at login, quit from the menu, remove the app, and remove its preferences and models if desired.
+
+## Build from source
+
+Use an Apple Silicon Mac with Xcode Command Line Tools, Swift 6 in Swift 5 mode, Rust and Cargo, Node.js and npm, CMake 3.31, and Python 3. Network access is needed for initial dependency installation. From this directory run
+
+```sh
+npm ci
+bash scripts/package.sh
+```
+
+The script verifies and builds whisper.cpp 1.9.5, links Metal kernels into the worker, builds the React frontend and Tauri shell, adds the worker and dependency notices, signs both executables locally and checks the bundle. Use `.build/VOX-macOS.zip` or `src-tauri/target/release/bundle/macos/VOX.app` (the target location follows CARGO_TARGET_DIR). Use the packaging script for release builds because the plain Tauri command omits the isolated worker. No weights are fetched as part of the build.
+
+## Tests and engineering notes
+
+After building, supply the verified Turbo model path. The two desktop tests use a disposable frontmost editor and require Accessibility for the terminal running them. Let the focused editor remain in front until each test exits.
+
+```sh
+bash scripts/test.sh /path/to/ggml-large-v3-turbo-q8_0.bin
+bash tests/editor.sh
+bash tests/pipeline.sh /path/to/ggml-large-v3-turbo-q8_0.bin
+```
+
+See the [implementation plan](docs/PLAN.md), [milestone and QA log](docs/QA.md), and [manual acceptance checklist](docs/ACCEPTANCE.md). Open source notices are included in the app's Resources directory.

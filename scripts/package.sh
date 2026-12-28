@@ -7,7 +7,8 @@ bash scripts/worker.sh
 npm run tauri -- build --bundles app
 app="${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle/macos/VOX.app"
 cp .build/vox-asr "$app/Contents/MacOS/vox-asr"
-cp .build/whisper.cpp-1.9.5/LICENSE "$app/Contents/Resources/whisper-LICENSE.txt"
+python3 scripts/notices.py
+cp .build/Open-source-notices.txt "$app/Contents/Resources/"
 codesign --force --sign - "$app/Contents/MacOS/vox-asr"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
