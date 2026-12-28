@@ -1,4 +1,4 @@
-# VOX 0.1.2
+# VOX 0.1.3
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -37,7 +37,7 @@ The default Raw mode retains the model's wording and punctuation, normalizes whi
 
 The worker decodes growing windows at roughly 800 ms of new audio per request when it keeps up. Consecutive results must agree before a prefix is typed. Pauses and release flush the remaining suffix. Long windows roll at 12 seconds with 1.5 seconds of overlap. The model may still revise a committed word or disagree at a boundary. VOX does not backspace previously typed text. Early latency depends on model startup, audio, and hardware.
 
-VOX checks the app, focused AX element, secure input state and an empty UTF-16 caret. It probes whether the editor permits writing AXSelectedText and otherwise attempts a targeted Unicode event. It checks caret motion and, where supported, the inserted range. It never pastes or replaces the whole document. An unverifiable edit stops the session without retry. Check your last words if an editor autoformats them. Apps without an accessible caret, password fields, and some custom web canvases cannot be used safely. Switching focus or typing can cancel dictation.
+VOX checks the app, focused AX element, secure input state and an empty UTF-16 caret. In the ChatGPT Mac app, VOX sends targeted Unicode keyboard events from the first character and checks the caret before advancing. List items use a Unicode line separator together with the next digit. There is no Return shortcut. Elsewhere it probes whether the editor permits writing AXSelectedText and otherwise attempts a targeted Unicode event. It checks caret motion and, where supported, the inserted range. It never pastes or replaces the whole document. An unverifiable edit stops the session without retry. Check your last words if an editor autoformats them. Apps without an accessible caret, password fields, and some custom web canvases cannot be used safely. Switching focus or typing can cancel dictation.
 
 ## Privacy
 
@@ -58,7 +58,7 @@ The script verifies and builds whisper.cpp 1.9.5, links Metal kernels into the w
 
 ## Tests and engineering notes
 
-After building, supply the verified Turbo model path. The two desktop tests use a disposable frontmost editor and require Accessibility for the terminal running them. Let the focused editor remain in front until each test exits.
+After building, supply the verified Turbo model path. The desktop tests use a disposable frontmost editor and require Accessibility for the terminal running them. Let the focused editor remain in front until each test exits.
 
 ```sh
 bash scripts/test.sh /path/to/ggml-large-v3-turbo-q8_0.bin
@@ -66,6 +66,7 @@ bash tests/editor.sh
 bash tests/pipeline.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 # Optional local voice fixture, needs ffmpeg and the macOS 22.05 kHz en-US voice
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin
+bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin .build/vox-asr chatList
 ```
 
 See the [implementation plan](docs/PLAN.md), [milestone and QA log](docs/QA.md), and [manual acceptance checklist](docs/ACCEPTANCE.md). Open source notices are included in the app's Resources directory.

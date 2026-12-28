@@ -1,5 +1,14 @@
 # VOX engineering log and test report
 
+## 0.1.3 · ChatGPT insertion
+
+- A disposable, offline WebKit composer reproduced the empty-field failure with the previous code. AXSelectedText advertised write access and accepted the call, yet the draft length stayed at zero. This isolated reproduction does not establish the exact behavior of ChatGPT.
+- For ChatGPT, use targeted Unicode typing from the first edit. Wait up to roughly 1.2 seconds for cursor updates. Never reissue an ambiguous write. A Unicode line separator travels with the next list digit to avoid both Return and an ambiguous trailing line break.
+- Verified the same mixed-language draft and numbered lines with ordinary and 600 ms delayed input. No Return key was observed. A blocked editor remained empty after exactly one attempt. Native single and multiline insertion, context preservation and nonempty selection rejection passed.
+- Ran the packaged worker and verified local Turbo model with synthetic English speech. The offline composer received progressive text with the heading and both numbered items. The separate paced English regression committed its first word at 2.4 seconds of input and finished with 22 words. Key, bar, style, privacy, list, noise and boundary tests passed.
+- Verified one installed VOX bundle and all three access indicators enabled with Turbo and Hinglish selected. Live ChatGPT, Fn and microphone checks remain open. No personal drafts or clipboard data were used.
+- ZIP SHA-256 `e11e66cd33634fa921927cec619dabcae97c56a2ce8e2691fcc16db5a795da96`.
+
 ## 0.1.2 · Spoken lists and movable recording bar
 
 - Tested digits, words, common Hinglish cues, ordinal markers, conjunctions, natural quantities, normal sentences, revised hypotheses, cuts after each word, and separate speech segments. The formatter runs after overlap reconciliation. It never erases committed text.

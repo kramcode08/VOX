@@ -28,7 +28,7 @@ import Cocoa
         print("Editor not frontmost")
         exit(1)
       }
-      target = try Insertion {
+      target = try Insertion(forceTyping: args.last == "chatList") {
         print($0)
         exit(1)
       }

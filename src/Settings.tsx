@@ -314,7 +314,7 @@ export function Settings({
             <section>
               <Row
                 icon={AudioLines}
-                title="VOX 0.1.2"
+                title="VOX 0.1.3"
                 detail="Apple Silicon · macOS 14 or later"
               />
               <Row
