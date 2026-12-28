@@ -4,7 +4,8 @@ import ServiceManagement
 
 final class Controller {
     static let shared = Controller()
-    private let menu = MenuBar(), hud = HUD(), keys = Shortcut(), models = Models()
+    private lazy var menu = MenuBar()
+    private let hud = HUD(), keys = Shortcut(), models = Models()
     private var prefs = Preferences.current
     private var session: Session?
     private var testing = false, testResult = "", message = "", navigate = ""
@@ -45,6 +46,15 @@ final class Controller {
             DispatchQueue.main.async { self?.key(event,name) }
         }
         keys.install()
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.3) { self.installMenu() }
+        for name in [NSWorkspace.willSleepNotification,NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main) { [weak self] _ in self?.cancel() }
+        }
+        NotificationCenter.default.addObserver(forName:NSApplication.willTerminateNotification,object:nil,queue:.main) { [weak self] _ in self?.cancel() }
+        NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification,object:main,queue:.main) { [weak self] _ in self?.testing = false }
+        return prefs.complete && prefs.background ? "background" : "open"
+    }
+    private func installMenu() {
         menu.update = { [unowned self] in
             self.menu.populate([
                 ("Open VOX","Overview"),("",""),
@@ -65,12 +75,6 @@ final class Controller {
             default: self.open(id)
             }
         }
-        for name in [NSWorkspace.willSleepNotification,NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification] {
-            NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main) { [weak self] _ in self?.cancel() }
-        }
-        NotificationCenter.default.addObserver(forName:NSApplication.willTerminateNotification,object:nil,queue:.main) { [weak self] _ in self?.cancel() }
-        NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification,object:main,queue:.main) { [weak self] _ in self?.testing = false }
-        return prefs.complete && prefs.background ? "background" : "open"
     }
     private func key(_ event:Shortcut.Action,_ name:String) {
         if event == .lost { cancel(); problem("Keyboard monitoring interrupted. Try again."); return }
@@ -155,7 +159,11 @@ final class Controller {
             } catch { message = "Move VOX to Applications and check System Settings → Login Items." }
         case "mic": requestMic()
         case "ax":
-            if !AXIsProcessTrusted() { settings("Privacy_Accessibility") }
+            if !AXIsProcessTrusted() {
+                let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true]
+                _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+                settings("Privacy_Accessibility")
+            }
         case "keys":
             if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
             if !CGPreflightListenEventAccess() { settings("Privacy_ListenEvent") }

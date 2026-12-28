@@ -18,8 +18,15 @@ import Cocoa
         window.makeFirstResponder(single ? field : view)
         let range = NSRange(location:5,length:CommandLine.arguments.contains("select") ? 2 : 0)
         if single { field.currentEditor()?.selectedRange = range } else { view.selectedRange = range }
-        DispatchQueue.main.asyncAfter(deadline:.now()+4) {
+        let pipeline = CommandLine.arguments.contains("pipeline")
+        DispatchQueue.main.asyncAfter(deadline:.now()+(pipeline ? 17 : 4)) {
             let final = single ? field.stringValue : view.string
+            if pipeline {
+                let words = final.lowercased()
+                let ok = words.hasPrefix("left ") && words.hasSuffix(" right") && words.contains("country can do for you") && words.contains("you can do for your country") && words.components(separatedBy:"country").count == 3
+                print("Received expected phrases and preserved context:",ok)
+                exit(ok ? 0 : 1)
+            }
             let piece = single ? "voice हिंदी" : "voice हिंदी\nnext"
             let expected = range.length == 0 ? "left "+piece+" right" : value
             print(final == expected ? "editor passed" : "editor failed")

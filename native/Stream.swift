@@ -74,10 +74,22 @@ final class Stream {
     func append(_ data:[Float]) {
         guard !cancelled && !released else { return }
         samples.append(contentsOf:data)
-        let power = data.reduce(Float.zero) { $0+$1*$1 }
-        if power > Float(data.count)*0.000014 {
-            voicedUntil = samples.count
-            voiceSamples += data.count
+        // Count candidate voiced frames, retaining adjacent unvoiced consonants
+        // in the PCM. A loud, high-crossing noise floor must not trigger ASR.
+        for offset in stride(from:0,to:data.count,by:320) {
+            let end = min(data.count,offset+320)
+            var energy:Float = 0, flips = 0
+            var previous = data[offset]
+            for sample in data[offset..<end] {
+                energy += sample*sample
+                if (sample < 0) != (previous < 0) { flips += 1 }
+                previous = sample
+            }
+            let count = end-offset
+            if energy > Float(count)*0.000014 && flips*3 < count {
+                voicedUntil = samples.count-data.count+end
+                voiceSamples += count
+            }
         }
         if voicedUntil == 0 && samples.count > rate/2 { samples = Array(samples.suffix(rate/4)) }
         if samples.count > 30*rate { finish("Decoder fell behind. Try a smaller model."); return }
