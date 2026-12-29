@@ -1,4 +1,4 @@
-# VOX 0.1.8
+# VOX 0.1.9
 
 A local, push-to-talk macOS utility for Apple Silicon. This is a locally signed test build. The packaged speech pipeline has typed a public recording into another application. Live microphone input, physical Globe delivery, and the compatibility of specific third-party editors still require hands-on acceptance testing.
 
@@ -59,6 +59,10 @@ On release, VOX processes the final audio buffers already queued by the micropho
 
 VOX checks the original app, focused field, secure input state and empty selection before pasting. Changing the cursor, typing, switching apps or cancelling can discard the draft. If a paste cannot start safely, a compatible native field can receive one direct accessibility edit instead. VOX verifies caret movement and reads the inserted range when supported. It will not retry a sent paste or replace a whole document. If the editor briefly loses its caret during paste, VOX waits up to about 1.5 seconds for confirmation. A complete result can finish sooner. VOX checks only the inserted range in the original field or an identified replacement in the same window. If the editor keeps only a prefix, VOX warns and stops without duplicating the edit. Some custom editors cannot expose a reliable caret.
 
+### Dictating into a browser
+
+Click inside the message box until you see a blinking cursor, then hold Fn. VOX asks the browser for its accessibility role before checking the focused field. It briefly retries discovery if the browser is still exposing the editor. Wait for the paste before switching tabs. Password fields and highlighted text are excluded. Browser insertion uses the single clipboard paste and skips the direct accessibility edit fallback. No browser extension is required.
+
 ## Privacy
 
 For one paste, VOX briefly places the full formatted text on the local clipboard with transient and concealed markers. It holds previous clipboard data in memory and attempts to restore it after verification, unless another copy has taken its place. Unsupported, sensitive or promised data and items over the 16 MiB limit can prevent a paste. Clipboard managers may retain dictated text despite these markers. A crash or failed restoration could leave the text on the clipboard. The microphone test and private preview never write to the clipboard.
@@ -85,6 +89,8 @@ After building, supply the verified Turbo model path. The desktop tests use a di
 ```sh
 bash scripts/test.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 bash tests/editor.sh
+# Optional Brave checks using only local HTML in disposable browser profiles
+bash tests/browser.sh tab rich paragraph plain selection password move
 bash tests/pipeline.sh /path/to/ggml-large-v3-turbo-q8_0.bin
 # Optional local voice fixture, needs ffmpeg and the macOS 22.05 kHz en-US voice
 bash tests/list-audio.sh /path/to/ggml-large-v3-turbo-q8_0.bin

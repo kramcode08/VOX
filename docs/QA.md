@@ -1,5 +1,13 @@
 # VOX engineering log and test report
 
+## 0.1.9 · Browser cursor discovery
+
+- Reproduced the missing cursor in a fresh Brave profile. Repeating only AXFocusedUIElement returned no value. Reading the application role first exposed the focused editable control and its selection. VOX requests this on demand and briefly retries discovery before opening the microphone. It does not change browser settings.
+- A normal Brave tab, two rich text fixtures with and without an explicit textbox role, and a textarea all received the three-line test in one paste with no Enter key. A password field, a selection, and cursor movement were rejected. The test page checks its own text and paste count.
+- The browser tests use local HTML in disposable profiles. They do not exercise live ChatGPT, Claude or Gemini accounts, physical Fn events or live microphone input.
+
+All 14 native and WebKit fixtures reported their expected results. Shortcut, bar, clipboard, speech and list checks passed. The paced speech sample delivered once, 576 ms after simulated release. The signed app matched the archive, SHA-256 `44ae0381b540419403ae2a3710d5a9bb609adab9768b23277395c2a85ac06ebb`.
+
 ## 0.1.8 · Verifying a paste while an editor refreshes
 
 - Reproduced the prior focus warning with an offline composer that temporarily blurred during an edit and another that replaced its field after receiving the paste. Both editors ultimately had all the text. This establishes a failure in the old verification logic. It does not prove which event occurred during any live dictation.

@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>VOX offline composer</title>
+<h2>VOX offline composer</h2>
+<style>#composer { white-space: pre-wrap; min-height: 80px; border: 1px solid gray }</style>
+<div id="composer" role="textbox" contenteditable="true" aria-multiline="true"><p><br></p></div>
+<script>
+  const mode = location.hash.slice(1);
+  let box = document.getElementById('composer');
+  if (mode === 'plain' || mode === 'selection' || mode === 'move' || mode === 'password') {
+    const input = document.createElement(mode === 'password' ? 'input' : 'textarea');
+    if (mode === 'password') input.type = 'password';
+    if (mode === 'selection' || mode === 'move') input.value = 'existing text';
+    box.replaceWith(input);
+    box = input;
+  } else if (mode === 'paragraph') {
+    box.removeAttribute('role');
+  }
+  let pastes = 0, enters = 0;
+  box.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { enters++; event.preventDefault(); }
+  });
+  box.addEventListener('paste', () => {
+    pastes++;
+    setTimeout(() => {
+      const expected = 'Hello, kaise ho? 42\n1. First\n2. Second';
+      const text = box.value ?? box.innerText;
+      document.title = text.trimEnd() === expected && pastes === 1 && !enters
+        ? 'VOX passed' : 'VOX failed';
+    }, 120);
+  });
+  function focusBox() {
+    box.focus();
+    if (mode === 'selection') box.select();
+    if (mode === 'move') box.setSelectionRange(0, 0);
+  }
+  focusBox();
+  setTimeout(focusBox, 350);
+  if (mode === 'move') setTimeout(() => box.setSelectionRange(4,4), 4600);
+</script>

@@ -81,7 +81,16 @@ final class Insertion {
   static func isChat(_ bundle: String?) -> Bool {
     bundle == "com.openai.codex" || bundle == "com.openai.chat"
   }
-  private let chat: Bool
+  private static func isBrowser(_ bundle: String?) -> Bool {
+    switch bundle {
+    case "com.brave.Browser", "com.google.Chrome", "org.chromium.Chromium",
+      "com.microsoft.edgemac", "company.thebrowser.Browser", "com.apple.Safari",
+      "org.mozilla.firefox":
+      return true
+    default: return false
+    }
+  }
+  private let webEditor: Bool
   private let pid: pid_t
   private let app, element: AXUIElement
   private let caret: Int
@@ -103,23 +112,51 @@ final class Insertion {
     else {
       throw VoxError.problem("Place the cursor in another app first.")
     }
-    chat = forceChat || Self.isChat(front.bundleIdentifier)
+    let browser = Self.isBrowser(front.bundleIdentifier)
+    webEditor = forceChat || Self.isChat(front.bundleIdentifier) || browser
     pid = front.processIdentifier
     app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, 0.2)
+    // On a fresh Brave tab, querying AXFocusedUIElement alone can return
+    // no value indefinitely. Reading the app role first wakes its web tree.
+    if browser { _ = attribute(app, kAXRoleAttribute) }
+    let initialWindow = browser ? attribute(app, kAXFocusedWindowAttribute) : nil
     var candidate = focused(app)
-    if chat && candidate == nil {
-      // A cold web accessibility tree can return no element on its first query.
-      // Only retry discovery. Never retry an edit.
-      Thread.sleep(forTimeInterval: 0.06)
-      candidate = focused(app)
+    if webEditor {
+      var pinned = candidate
+      for delay in [0.012, 0.024, 0.048, 0.080] {
+        if let field = candidate {
+          if !browser || attribute(field, kAXSubroleAttribute) as? String == "AXSecureTextField"
+            || selection(field) != nil
+          {
+            break
+          }
+        }
+        guard !IsSecureEventInputEnabled(),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        else { break }
+        Thread.sleep(forTimeInterval: delay)
+        let next = focused(app)
+        if let pinned, let next, !CFEqual(pinned, next) {
+          throw VoxError.problem("Focus changed. Click the message box and try again.")
+        }
+        pinned = pinned ?? next
+        candidate = next
+      }
+    }
+    if let initialWindow {
+      guard let current = attribute(app, kAXFocusedWindowAttribute), CFEqual(initialWindow, current)
+      else { throw VoxError.problem("Window changed. Click the message box and try again.") }
     }
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
       let field = candidate, !IsSecureEventInputEnabled(),
       attribute(field, kAXSubroleAttribute) as? String != "AXSecureTextField",
       let range = selection(field), range.location >= 0
     else {
-      throw VoxError.problem("No accessible caret. Try a standard text field or TextEdit.")
+      throw VoxError.problem(
+        browser
+          ? "No accessible cursor. Click inside the message box and try again."
+          : "No accessible caret. Try a standard text field or TextEdit.")
     }
     guard range.length == 0 else {
       throw VoxError.problem("Deselect the text first. VOX won’t overwrite it.")
@@ -127,6 +164,9 @@ final class Insertion {
     window = attribute(field, kAXWindowAttribute)
     fieldID = Self.fieldIdentifier(field)
     role = attribute(field, kAXRoleAttribute) as? String
+    if browser && (role == "AXWebArea" || role == "AXDocument") {
+      throw VoxError.problem("Click inside an editable field before dictating.")
+    }
     element = field
     caret = range.location
     AXUIElementSetMessagingTimeout(field, 0.2)
@@ -190,7 +230,7 @@ final class Insertion {
     // If we cannot safely use the clipboard, try a single native edit only
     // before any paste was sent, and only in compatible native fields.
     var writable = DarwinBoolean(false)
-    guard !chat, valid(),
+    guard !webEditor, valid(),
       AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &writable)
         == .success,
       writable.boolValue
